@@ -90,6 +90,9 @@ input {
   background: #fff;
   color: #1c1d22;
 }
+.inspector .panel-bar {
+  display: none;
+}
 .inspector nav {
   display: flex;
   min-height: 24px;
@@ -370,11 +373,90 @@ dialog pre {
 @media (max-width: 760px) {
   #root {
     grid-template-columns: none;
-    grid-template-rows: minmax(0, 1fr) minmax(0, 46dvh);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .canvas [data-id] {
+    scroll-margin: 12px;
   }
   .inspector {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
     border-top: 1px solid #d9dbe1;
     border-left: 0;
+  }
+  .inspector[data-open] {
+    height: 40dvh;
+  }
+  .inspector .panel-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    height: 48px;
+    padding: 0 20px;
+    color: inherit;
+    touch-action: manipulation;
+  }
+  .inspector .panel-bar:hover {
+    text-decoration: none;
+  }
+  .inspector .panel-bar:focus-visible {
+    outline-offset: -2px;
+  }
+  .panel-bar .count {
+    font-size: 13px;
+    font-weight: 600;
+    color: #a81f15;
+  }
+  .panel-bar .toggle {
+    margin-left: auto;
+    font-size: 14px;
+    color: #5b32d6;
+  }
+  .panel-body {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    overscroll-behavior: contain;
+    min-height: 0;
+    padding: 4px 20px 20px;
+  }
+  .panel-body > * {
+    flex: none;
+  }
+  .inspector:not([data-open]) .panel-body {
+    display: none;
+  }
+  /* 요소 이름과 대비 상태는 막대에 있으니 다시 쓰지 않는다 */
+  .inspector h1,
+  .summary p,
+  .saved:not([data-failed]) {
+    display: none;
+  }
+  .summary:has(p) {
+    margin: 0;
+  }
+  .history {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .history .box {
+    flex: auto;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  /* 휴대폰에서는 끌어서 옮기니, 색을 먼저 보이고 자리 버튼은 뒤에 둔다 */
+  .order {
+    order: 1;
+    margin: 12px 0 0;
+  }
+  .scope legend {
+    position: absolute;
+    clip-path: inset(50%);
   }
   .page {
     align-content: flex-start;

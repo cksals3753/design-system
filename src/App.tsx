@@ -34,6 +34,7 @@ export function App() {
   const [scope, setScope] = useState<Scope>('token')
   const [exporting, setExporting] = useState(false)
   const saved = useAutosave(design)
+  const [open, setOpen] = useState(true)
   const [aim, setAim] = useState<TokenId | null>(null)
 
   const affected = useMemo(() => new Set(aim ? affectedBy(root, overrides, aim) : []), [aim, root, overrides])
@@ -74,6 +75,14 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [root, selected, move, exporting])
 
+  const toggle = () => {
+    setOpen(!open)
+    // 패널을 펴면 예시 화면이 줄어드니, 고른 요소가 가려지지 않게 한다.
+    requestAnimationFrame(() =>
+      document.querySelector('.canvas [data-selected]')?.scrollIntoView({ block: 'nearest' }),
+    )
+  }
+
   return (
     <>
       <Canvas
@@ -96,6 +105,8 @@ export function App() {
         dispatch={dispatch}
         onFix={apply}
         saved={saved}
+        open={open}
+        onToggle={toggle}
         onExport={() => setExporting(true)}
         onReset={design === initial ? null : () => apply({ type: 'reset', to: initial })}
         onUndo={history.past.length ? () => send({ type: 'undo' }) : null}
