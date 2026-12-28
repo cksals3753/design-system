@@ -2,10 +2,15 @@ import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { audit, passes } from './audit'
 import { Canvas } from './Canvas'
 import { commit, redo, start, undo, type History } from './history'
+import { ExportDialog } from './ExportDialog'
 import { Inspector, type Scope } from './Inspector'
 import { sample } from './sample'
+import { load } from './storage'
 import { affectedBy, createDesign, reduce, type Action, type Design, type TokenId } from './system'
 import { neighbor, type Place } from './tree'
+import { useAutosave } from './useAutosave'
+
+const initial = createDesign(sample)
 
 type Edit =
   { type: 'undo' } | { type: 'redo' } | { type: 'edit'; action: Action; at: number; single?: boolean }
@@ -22,11 +27,13 @@ function editor(h: History<Design>, e: Edit): History<Design> {
 }
 
 export function App() {
-  const [history, send] = useReducer(editor, sample, (root) => start(createDesign(root)))
+  const [history, send] = useReducer(editor, null, () => start(load() ?? initial))
   const design = history.present
   const { overrides, root } = design
   const [selected, setSelected] = useState('booking-submit')
   const [scope, setScope] = useState<Scope>('token')
+  const [exporting, setExporting] = useState(false)
+  const saved = useAutosave(design)
   const [aim, setAim] = useState<TokenId | null>(null)
 
   const affected = useMemo(() => new Set(aim ? affectedBy(root, overrides, aim) : []), [aim, root, overrides])
@@ -48,6 +55,7 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (exporting) return
       if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         const to = neighbor(root, selected, e.key === 'ArrowUp' ? -1 : 1)
         e.preventDefault()
@@ -64,7 +72,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [root, selected, move])
+  }, [root, selected, move, exporting])
 
   return (
     <>
@@ -87,9 +95,13 @@ export function App() {
         onAim={setAim}
         dispatch={dispatch}
         onFix={apply}
+        saved={saved}
+        onExport={() => setExporting(true)}
+        onReset={design === initial ? null : () => apply({ type: 'reset', to: initial })}
         onUndo={history.past.length ? () => send({ type: 'undo' }) : null}
         onRedo={history.future.length ? () => send({ type: 'redo' }) : null}
       />
+      {exporting && <ExportDialog design={design} onClose={() => setExporting(false)} />}
     </>
   )
 }

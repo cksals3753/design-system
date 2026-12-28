@@ -61,6 +61,7 @@ export type Action =
   | { type: 'setOverride'; id: string; slot: Slot; value: string }
   | { type: 'clearOverride'; id: string; slot: Slot }
   | { type: 'move'; id: string; to: Place }
+  | { type: 'reset'; to: Design }
 
 export const createDesign = (root: Node): Design => ({
   root,
@@ -85,12 +86,17 @@ export function reduce(design: Design, action: Action): Design {
       if (!Object.keys(own).length) delete overrides[action.id]
       return { ...design, overrides }
     }
+    case 'reset':
+      return action.to
     case 'move': {
       const root = move(design.root, action.id, action.to)
       return root === design.root ? design : { ...design, root }
     }
   }
 }
+
+/** onPrimary → --color-on-primary */
+export const cssVar = (token: TokenId) => `--color-${token.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`
 
 export const slotsOf = (type: ComponentType): Partial<Record<Slot, TokenId>> => COMPONENTS[type].slots
 

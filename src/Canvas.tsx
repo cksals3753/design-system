@@ -1,7 +1,7 @@
 import { memo, type CSSProperties } from 'react'
 import { useDrag } from './useDrag'
 import type { Place } from './tree'
-import { slotsOf, type Design, type Node, type Overrides, type Slot } from './system'
+import { cssVar, slotsOf, type Design, type Node, type Overrides, type Slot, type TokenId } from './system'
 
 interface Props {
   design: Design
@@ -22,7 +22,9 @@ export function Canvas({ design, selected, affected, issues, onSelect, onMove }:
     onSelect(id)
     onMove(id, to)
   })
-  const variables = Object.fromEntries(Object.entries(design.tokens).map(([id, v]) => [`--${id}`, v]))
+  const variables = Object.fromEntries(
+    Object.entries(design.tokens).map(([id, v]) => [cssVar(id as TokenId), v]),
+  )
   const pick = (target: EventTarget) => {
     const id = (target as Element).closest<HTMLElement>('[data-id]')?.dataset.id
     if (id) onSelect(id)
@@ -65,7 +67,7 @@ interface ElementProps {
 const Element = memo(function Element({ node, overrides, selected, affected, issues }: ElementProps) {
   const style: CSSProperties = {}
   for (const [slot, token] of Object.entries(slotsOf(node.type))) {
-    const value = overrides[node.id]?.[slot as Slot] ?? `var(--${token})`
+    const value = overrides[node.id]?.[slot as Slot] ?? `var(${cssVar(token)})`
     style[slot === 'border' ? 'borderColor' : (slot as 'background' | 'color')] = value
   }
   const props = {
@@ -85,7 +87,7 @@ const Element = memo(function Element({ node, overrides, selected, affected, iss
         </button>
       )
     case 'input':
-      return <input {...props} readOnly value={node.text} aria-label={node.text} />
+      return <input {...props} readOnly placeholder={node.text} aria-label={node.text} />
     case 'title':
       return <h2 {...props}>{node.text}</h2>
     case 'body':

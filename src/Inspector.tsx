@@ -31,6 +31,10 @@ interface Props {
   onFix: (action: Action) => void
   onUndo: (() => void) | null
   onRedo: (() => void) | null
+  /** 브라우저에 저장하지 못하고 있으면 false */
+  saved: boolean
+  onExport: () => void
+  onReset: (() => void) | null
 }
 
 export function Inspector({
@@ -46,6 +50,9 @@ export function Inspector({
   onFix,
   onUndo,
   onRedo,
+  saved,
+  onExport,
+  onReset,
 }: Props) {
   const { root } = design
   const path = pathTo(root, selected)
@@ -60,7 +67,18 @@ export function Inspector({
         <button type="button" className="box" disabled={!onRedo} onClick={() => onRedo?.()}>
           다시 실행
         </button>
+        <button type="button" className="box" onClick={onExport}>
+          코드 내보내기
+        </button>
+        <button type="button" className="box" disabled={!onReset} onClick={() => onReset?.()}>
+          처음 상태로
+        </button>
       </div>
+      <p className="saved" data-failed={!saved || undefined} role="status">
+        {saved
+          ? '바꾼 내용은 이 브라우저에 저장돼요.'
+          : '저장하지 못했어요. 창을 닫으면 바꾼 내용이 사라져요.'}
+      </p>
       <Summary issues={issues} selected={selected} onSelect={onSelect} />
       <nav aria-label="요소 위치">
         {path.slice(0, -1).map((n) => (
