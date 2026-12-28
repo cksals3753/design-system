@@ -107,8 +107,11 @@ input {
 .canvas [data-id] {
   outline-offset: 3px;
 }
-.canvas [data-id]:not([data-selected], [data-affected], :has([data-id]:hover)):hover {
+.canvas [data-id]:not([data-selected], [data-affected], [data-issue], :has([data-id]:hover)):hover {
   outline: 1px solid #7a4dff;
+}
+.canvas [data-issue] {
+  outline: 2px dotted #c4281c;
 }
 .canvas [data-affected] {
   outline: 2px dashed #7a4dff;
@@ -167,6 +170,60 @@ input {
   display: flex;
   gap: 8px;
   margin-bottom: 16px;
+}
+.summary {
+  margin-bottom: 16px;
+}
+.summary p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 36px;
+  color: #5d606b;
+}
+.summary .box {
+  width: 100%;
+  border-color: #c4281c;
+  color: #a81f15;
+  font-weight: 600;
+}
+.contrast h2 [data-ok='true'] {
+  color: #1d6b3a;
+}
+.contrast h2 [data-ok='false'] {
+  color: #a81f15;
+  font-weight: 600;
+}
+.inspector .fix {
+  display: grid;
+  grid-template-columns: 24px 24px 1fr;
+  align-items: center;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid #c9ccd5;
+  border-radius: 8px;
+  color: inherit;
+  text-align: left;
+}
+.inspector .fix:hover {
+  background: #f3f4f7;
+  text-decoration: none;
+}
+.fix i {
+  height: 32px;
+  border: 1px solid #c9ccd5;
+}
+.fix i + i {
+  border-left: 0;
+}
+.fix span {
+  margin-left: 10px;
+  font-size: 14px;
+}
+.fix small {
+  display: block;
+  font-size: 13px;
+  color: #5d606b;
 }
 .order {
   display: flex;

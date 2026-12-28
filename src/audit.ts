@@ -1,0 +1,80 @@
+import { contrast, distance, nearest } from './color'
+import { reduce, slotsOf, type Action, type Design, type Node, type Slot, type TokenId } from './system'
+
+/** 색이 어디서 왔는지. 규칙이면 token이 있고, 그 요소에 직접 입힌 색이면 없다. */
+export interface Source {
+  id: string
+  slot: Slot
+  token: TokenId | null
+  value: string
+}
+
+export interface Check {
+  id: string
+  kind: 'text' | 'edge'
+  front: Source
+  back: Source
+  ratio: number
+  /** WCAG AA 기준 */
+  need: number
+}
+
+export interface Fix {
+  source: Source
+  value: string
+  action: Action
+}
+
+/** 굵은 18.66px 이상은 큰 글자라 기준이 낮다. style.css의 .title이 여기에 해당한다. */
+const LARGE = new Set<Node['type']>(['title'])
+
+export const passes = (c: Check) => c.ratio >= c.need
+
+/** 화면의 모든 글자와, 배경만으로는 어디인지 알 수 없는 입력창 테두리를 검사한다. */
+export function audit({ root, tokens, overrides }: Design): Check[] {
+  const checks: Check[] = []
+  const visit = (node: Node, behind: Source | null) => {
+    const source = (slot: Slot): Source | null => {
+      const token = slotsOf(node.type)[slot]
+      if (!token) return null
+      const own = overrides[node.id]?.[slot]
+      return { id: node.id, slot, token: own ? null : token, value: own ?? tokens[token] }
+    }
+    const check = (kind: Check['kind'], front: Source | null, back: Source | null, need: number) => {
+      if (front && back)
+        checks.push({ id: node.id, kind, front, back, need, ratio: contrast(front.value, back.value) })
+    }
+    const back = source('background') ?? behind
+    check('text', source('color'), back, LARGE.has(node.type) ? 3 : 4.5)
+    if (node.type === 'input') check('edge', source('border'), behind, 3)
+    for (const child of node.children ?? []) visit(child, back)
+  }
+  visit(root, null)
+  return checks
+}
+
+const sameSource = (a: Source, b: Source) =>
+  a.token ? a.token === b.token : !b.token && a.id === b.id && a.slot === b.slot
+
+function recolor(source: Source, value: string): Action {
+  return source.token
+    ? { type: 'setToken', token: source.token, value }
+    : { type: 'setOverride', id: source.id, slot: source.slot, value }
+}
+
+/**
+ * 앞쪽 색이나 뒤쪽 색 하나만 바꿔서 통과시키는 방법을 가까운 색부터 돌려준다.
+ * 같은 규칙을 쓰는 다른 자리까지 모두 통과해야 하므로, 하나를 고치다 다른 곳을 망가뜨리지 않는다.
+ */
+export function fixesFor(design: Design, issue: Check): Fix[] {
+  return [issue.front, issue.back]
+    .flatMap((source): Fix[] => {
+      const value = nearest(source.value, (hex) =>
+        audit(reduce(design, recolor(source, hex))).every(
+          (c) => passes(c) || !(sameSource(c.front, source) || sameSource(c.back, source)),
+        ),
+      )
+      return value ? [{ source, value, action: recolor(source, value) }] : []
+    })
+    .sort((a, b) => distance(a.source.value, a.value) - distance(b.source.value, b.value))
+}

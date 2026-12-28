@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import { audit, passes } from './audit'
 import { Canvas } from './Canvas'
 import { commit, redo, start, undo, type History } from './history'
 import { Inspector, type Scope } from './Inspector'
@@ -6,7 +7,8 @@ import { sample } from './sample'
 import { affectedBy, createDesign, reduce, type Action, type Design, type TokenId } from './system'
 import { neighbor, type Place } from './tree'
 
-type Edit = { type: 'undo' } | { type: 'redo' } | { type: 'edit'; action: Action; at: number }
+type Edit =
+  { type: 'undo' } | { type: 'redo' } | { type: 'edit'; action: Action; at: number; single?: boolean }
 
 function groupKey(a: Action): string | undefined {
   if (a.type === 'setToken') return `token:${a.token}`
@@ -16,7 +18,7 @@ function groupKey(a: Action): string | undefined {
 function editor(h: History<Design>, e: Edit): History<Design> {
   if (e.type === 'undo') return undo(h)
   if (e.type === 'redo') return redo(h)
-  return commit(h, reduce(h.present, e.action), e.at, groupKey(e.action))
+  return commit(h, reduce(h.present, e.action), e.at, e.single ? undefined : groupKey(e.action))
 }
 
 export function App() {
@@ -28,11 +30,20 @@ export function App() {
   const [aim, setAim] = useState<TokenId | null>(null)
 
   const affected = useMemo(() => new Set(aim ? affectedBy(root, overrides, aim) : []), [aim, root, overrides])
+  const checks = useMemo(() => audit(design), [design])
+  // 색을 고르며 끄는 동안에도 걸리는 요소가 그대로면 같은 Set을 써서 다시 렌더링하지 않는다.
+  const failing = [...new Set(checks.filter((c) => !passes(c)).map((c) => c.id))].join('\n')
+  const issues = useMemo(() => new Set(failing ? failing.split('\n') : []), [failing])
   const select = useCallback((id: string) => {
     setSelected(id)
     setAim(null)
   }, [])
   const dispatch = useCallback((action: Action) => send({ type: 'edit', action, at: Date.now() }), [])
+  // 제안 적용은 직전에 고르던 색과 묶지 않고 따로 되돌린다.
+  const apply = useCallback(
+    (action: Action) => send({ type: 'edit', action, at: Date.now(), single: true }),
+    [],
+  )
   const move = useCallback((id: string, to: Place) => dispatch({ type: 'move', id, to }), [dispatch])
 
   useEffect(() => {
@@ -57,15 +68,25 @@ export function App() {
 
   return (
     <>
-      <Canvas design={design} selected={selected} affected={affected} onSelect={select} onMove={move} />
+      <Canvas
+        design={design}
+        selected={selected}
+        affected={affected}
+        issues={issues}
+        onSelect={select}
+        onMove={move}
+      />
       <Inspector
         design={design}
+        checks={checks}
+        issues={issues}
         selected={selected}
         scope={scope}
         onScope={setScope}
         onSelect={select}
         onAim={setAim}
         dispatch={dispatch}
+        onFix={apply}
         onUndo={history.past.length ? () => send({ type: 'undo' }) : null}
         onRedo={history.future.length ? () => send({ type: 'redo' }) : null}
       />

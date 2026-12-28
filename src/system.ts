@@ -9,7 +9,8 @@ export const TOKENS = {
   surface: { name: '카드 배경', value: '#ffffff' },
   text: { name: '본문 글자', value: '#1b2624' },
   muted: { name: '보조 글자', value: '#5a6865' },
-  border: { name: '테두리', value: '#b9c5c1' },
+  border: { name: '카드 테두리', value: '#b9c5c1' },
+  field: { name: '입력창 테두리', value: '#788682' },
 } as const
 
 export type TokenId = keyof typeof TOKENS
@@ -26,7 +27,7 @@ export const COMPONENTS = {
   title: { name: '제목', slots: { color: 'text' } },
   body: { name: '본문', slots: { color: 'muted' } },
   link: { name: '강조 글자', slots: { color: 'primary' } },
-  input: { name: '입력창', slots: { background: 'surface', color: 'text', border: 'border' } },
+  input: { name: '입력창', slots: { background: 'surface', color: 'text', border: 'field' } },
   primaryButton: {
     name: '주요 버튼',
     slots: { background: 'primary', color: 'onPrimary', border: 'primary' },

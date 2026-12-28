@@ -1,4 +1,5 @@
-import { useState, type Dispatch } from 'react'
+import { useMemo, useState, type Dispatch } from 'react'
+import { fixesFor, passes, type Check, type Source } from './audit'
 import {
   affectedBy,
   COMPONENTS,
@@ -18,6 +19,8 @@ export type Scope = 'token' | 'own'
 
 interface Props {
   design: Design
+  checks: Check[]
+  issues: ReadonlySet<string>
   selected: string
   scope: Scope
   onScope: (scope: Scope) => void
@@ -25,18 +28,22 @@ interface Props {
   /** 바꾸려는 규칙. 함께 바뀔 요소를 화면에 표시한다. */
   onAim: (token: TokenId | null) => void
   dispatch: Dispatch<Action>
+  onFix: (action: Action) => void
   onUndo: (() => void) | null
   onRedo: (() => void) | null
 }
 
 export function Inspector({
   design,
+  checks,
+  issues,
   selected,
   scope,
   onScope,
   onSelect,
   onAim,
   dispatch,
+  onFix,
   onUndo,
   onRedo,
 }: Props) {
@@ -54,6 +61,7 @@ export function Inspector({
           다시 실행
         </button>
       </div>
+      <Summary issues={issues} selected={selected} onSelect={onSelect} />
       <nav aria-label="요소 위치">
         {path.slice(0, -1).map((n) => (
           <button key={n.id} type="button" onClick={() => onSelect(n.id)}>
@@ -135,7 +143,102 @@ export function Inspector({
           })}
         </>
       )}
+      {checks
+        .filter((c) => c.id === node.id)
+        .map((c) => (
+          <Contrast key={c.kind} design={design} check={c} onAim={onAim} onFix={onFix} />
+        ))}
     </aside>
+  )
+}
+
+/** 다른 요소를 고르고 있어도 문제가 생기면 보이게 하고, 누를 때마다 다음 문제로 간다. */
+function Summary({
+  issues,
+  selected,
+  onSelect,
+}: {
+  issues: ReadonlySet<string>
+  selected: string
+  onSelect: (id: string) => void
+}) {
+  const ids = [...issues]
+  const next = ids[(ids.indexOf(selected) + 1) % ids.length]
+  return (
+    <div className="summary" role="status">
+      {next ? (
+        <button type="button" className="box" onClick={() => onSelect(next)}>
+          대비 부족 {ids.length}곳 보기
+        </button>
+      ) : (
+        <p>모든 글자가 읽기 쉬운 대비예요.</p>
+      )}
+    </div>
+  )
+}
+
+/** 4.499를 4.5로 올려 통과처럼 보이지 않게 내림한다. */
+const show = (ratio: number) => (Math.floor(ratio * 100) / 100).toFixed(2)
+
+const nameOf = (s: Source) => (s.token ? `‘${TOKENS[s.token].name}’ 규칙` : `이 ${SLOT_NAMES[s.slot]} 색`)
+
+function Contrast({
+  design,
+  check,
+  onAim,
+  onFix,
+}: {
+  design: Design
+  check: Check
+  onAim: (token: TokenId | null) => void
+  onFix: (action: Action) => void
+}) {
+  const ok = passes(check)
+  const fixes = useMemo(() => (ok ? [] : fixesFor(design, check)), [design, check, ok])
+  return (
+    <section className="contrast" aria-label={check.kind === 'text' ? '글자 대비' : '테두리 대비'}>
+      <h2>
+        {check.kind === 'text' ? '글자 대비' : '테두리 대비'}
+        <span data-ok={ok}>
+          {show(check.ratio)} · {ok ? '통과' : '부족'}
+        </span>
+      </h2>
+      <p className="hint">
+        {ok
+          ? `기준 ${check.need} 이상이에요.`
+          : check.kind === 'text'
+            ? `배경과 비슷해서 읽기 어려워요. ${check.need} 이상이어야 해요.`
+            : `입력칸이 어디인지 알아보기 어려워요. ${check.need} 이상이어야 해요.`}
+      </p>
+      {!ok && !fixes.length && (
+        <p className="hint">한 가지 색만 바꿔서는 모든 곳이 통과하지 못해요. 두 색을 함께 바꿔 보세요.</p>
+      )}
+      {fixes.map(({ source, value, action }) => {
+        const count = source.token ? affectedBy(design.root, design.overrides, source.token).length : 1
+        return (
+          <button
+            key={source.slot + source.id}
+            type="button"
+            className="fix"
+            onClick={() => {
+              onAim(null)
+              onFix(action)
+            }}
+            onPointerEnter={() => onAim(source.token)}
+            onPointerLeave={() => onAim(null)}
+            onFocus={() => onAim(source.token)}
+            onBlur={() => onAim(null)}
+          >
+            <i style={{ background: source.value }} />
+            <i style={{ background: value }} />
+            <span>
+              {nameOf(source)}을 {value}로 바꾸기
+              <small>{source.token ? `요소 ${count}개가 함께 바뀌어요` : '이 요소만 바뀌어요'}</small>
+            </span>
+          </button>
+        )
+      })}
+    </section>
   )
 }
 

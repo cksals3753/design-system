@@ -7,6 +7,8 @@ interface Props {
   design: Design
   selected: string
   affected: ReadonlySet<string>
+  /** 대비가 부족한 요소 */
+  issues: ReadonlySet<string>
   onSelect: (id: string) => void
   onMove: (id: string, to: Place) => void
 }
@@ -15,7 +17,7 @@ interface Props {
  * 규칙은 CSS 변수로 한 번만 내려보내고 컴포넌트는 변수 이름만 안다.
  * 그래서 규칙을 바꿔도 컴포넌트는 다시 렌더링되지 않고 브라우저가 색만 바꾼다.
  */
-export function Canvas({ design, selected, affected, onSelect, onMove }: Props) {
+export function Canvas({ design, selected, affected, issues, onSelect, onMove }: Props) {
   const drag = useDrag(design.root, (id, to) => {
     onSelect(id)
     onMove(id, to)
@@ -40,7 +42,13 @@ export function Canvas({ design, selected, affected, onSelect, onMove }: Props) 
       onClick={(e) => pick(e.target)}
       onFocus={(e) => pick(e.target)}
     >
-      <Element node={design.root} overrides={design.overrides} selected={selected} affected={affected} />
+      <Element
+        node={design.root}
+        overrides={design.overrides}
+        selected={selected}
+        affected={affected}
+        issues={issues}
+      />
       {drag.line && <div className="line" style={drag.line} />}
     </main>
   )
@@ -51,9 +59,10 @@ interface ElementProps {
   overrides: Overrides
   selected: string
   affected: ReadonlySet<string>
+  issues: ReadonlySet<string>
 }
 
-const Element = memo(function Element({ node, overrides, selected, affected }: ElementProps) {
+const Element = memo(function Element({ node, overrides, selected, affected, issues }: ElementProps) {
   const style: CSSProperties = {}
   for (const [slot, token] of Object.entries(slotsOf(node.type))) {
     const value = overrides[node.id]?.[slot as Slot] ?? `var(--${token})`
@@ -63,6 +72,7 @@ const Element = memo(function Element({ node, overrides, selected, affected }: E
     'data-id': node.id,
     'data-selected': node.id === selected || undefined,
     'data-affected': affected.has(node.id) || undefined,
+    'data-issue': issues.has(node.id) || undefined,
     className: node.type,
     style,
   }
@@ -91,6 +101,7 @@ const Element = memo(function Element({ node, overrides, selected, affected }: E
               overrides={overrides}
               selected={selected}
               affected={affected}
+              issues={issues}
             />
           ))}
         </div>
