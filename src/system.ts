@@ -1,0 +1,125 @@
+import { move, type Place } from './tree'
+
+/** 디자인 시스템의 규칙. 화면과 무관한 순수 데이터와 계산만 둔다. */
+
+export const TOKENS = {
+  primary: { name: '주요 색', value: '#0b6b61' },
+  onPrimary: { name: '주요 색 위 글자', value: '#ffffff' },
+  canvas: { name: '화면 배경', value: '#e9eeec' },
+  surface: { name: '카드 배경', value: '#ffffff' },
+  text: { name: '본문 글자', value: '#1b2624' },
+  muted: { name: '보조 글자', value: '#5a6865' },
+  border: { name: '테두리', value: '#b9c5c1' },
+} as const
+
+export type TokenId = keyof typeof TOKENS
+export type Tokens = Record<TokenId, string>
+
+export type Slot = 'background' | 'color' | 'border'
+export const SLOT_NAMES: Record<Slot, string> = { background: '배경', color: '글자', border: '테두리' }
+
+/** 컴포넌트의 각 부분이 어떤 규칙을 따르는지. 색 값을 직접 적지 않는다. */
+export const COMPONENTS = {
+  page: { name: '화면', slots: { background: 'canvas' } },
+  card: { name: '카드', slots: { background: 'surface', border: 'border' } },
+  row: { name: '묶음', slots: {} },
+  title: { name: '제목', slots: { color: 'text' } },
+  body: { name: '본문', slots: { color: 'muted' } },
+  link: { name: '강조 글자', slots: { color: 'primary' } },
+  input: { name: '입력창', slots: { background: 'surface', color: 'text', border: 'border' } },
+  primaryButton: {
+    name: '주요 버튼',
+    slots: { background: 'primary', color: 'onPrimary', border: 'primary' },
+  },
+  secondaryButton: {
+    name: '보조 버튼',
+    slots: { background: 'surface', color: 'primary', border: 'primary' },
+  },
+} as const satisfies Record<string, { name: string; slots: Partial<Record<Slot, TokenId>> }>
+
+export type ComponentType = keyof typeof COMPONENTS
+
+export interface Node {
+  id: string
+  type: ComponentType
+  text?: string
+  children?: Node[]
+}
+
+/** 규칙을 벗어나 요소 하나에만 직접 입힌 색 */
+export type Overrides = Record<string, Partial<Record<Slot, string>>>
+
+export interface Design {
+  root: Node
+  tokens: Tokens
+  overrides: Overrides
+}
+
+export type Action =
+  | { type: 'setToken'; token: TokenId; value: string }
+  | { type: 'setOverride'; id: string; slot: Slot; value: string }
+  | { type: 'clearOverride'; id: string; slot: Slot }
+  | { type: 'move'; id: string; to: Place }
+
+export const createDesign = (root: Node): Design => ({
+  root,
+  tokens: Object.fromEntries(Object.entries(TOKENS).map(([id, t]) => [id, t.value])) as Tokens,
+  overrides: {},
+})
+
+export function reduce(design: Design, action: Action): Design {
+  switch (action.type) {
+    case 'setToken':
+      if (design.tokens[action.token] === action.value) return design
+      return { ...design, tokens: { ...design.tokens, [action.token]: action.value } }
+    case 'setOverride': {
+      if (design.overrides[action.id]?.[action.slot] === action.value) return design
+      const own = { ...design.overrides[action.id], [action.slot]: action.value }
+      return { ...design, overrides: { ...design.overrides, [action.id]: own } }
+    }
+    case 'clearOverride': {
+      const own = { ...design.overrides[action.id] }
+      delete own[action.slot]
+      const overrides = { ...design.overrides, [action.id]: own }
+      if (!Object.keys(own).length) delete overrides[action.id]
+      return { ...design, overrides }
+    }
+    case 'move': {
+      const root = move(design.root, action.id, action.to)
+      return root === design.root ? design : { ...design, root }
+    }
+  }
+}
+
+export const slotsOf = (type: ComponentType): Partial<Record<Slot, TokenId>> => COMPONENTS[type].slots
+
+export function flatten(node: Node): Node[] {
+  return [node, ...(node.children ?? []).flatMap(flatten)]
+}
+
+/** 루트부터 이 요소까지의 경로 */
+export function pathTo(root: Node, id: string): Node[] {
+  if (root.id === id) return [root]
+  for (const child of root.children ?? []) {
+    const path = pathTo(child, id)
+    if (path.length) return [root, ...path]
+  }
+  return []
+}
+
+/** 이 규칙을 바꾸면 실제로 색이 바뀌는 요소. 따로 색을 입힌 부분은 빠진다. */
+export function affectedBy(root: Node, overrides: Overrides, token: TokenId): string[] {
+  return flatten(root)
+    .filter((n) =>
+      Object.entries(slotsOf(n.type)).some(([slot, t]) => t === token && !overrides[n.id]?.[slot as Slot]),
+    )
+    .map((n) => n.id)
+}
+
+/** #abc, abc, #aabbcc를 #aabbcc로 맞춘다. 색이 아니면 null */
+export function parseHex(input: string): string | null {
+  const hex = input.trim().replace(/^#/, '').toLowerCase()
+  if (/^[0-9a-f]{6}$/.test(hex)) return `#${hex}`
+  if (/^[0-9a-f]{3}$/.test(hex)) return `#${[...hex].map((c) => c + c).join('')}`
+  return null
+}
