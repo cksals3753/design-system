@@ -8,7 +8,7 @@ import { Inspector, type Scope } from './Inspector'
 import { Palette } from './Palette'
 import { Panel } from './Panel'
 import { sample } from './sample'
-import { PALETTE, place, SPECIMENS, toNode, type SpecimenType } from './specimen'
+import { PALETTE, place, SPECIMENS, toNode, type PaletteType, type SpecimenType } from './specimen'
 import { load } from './storage'
 import {
   affectedBy,
@@ -26,6 +26,7 @@ import { find, neighbor, placeOf, type Place } from './tree'
 import { useAutosave } from './useAutosave'
 
 const initial = createDesign(sample)
+const PALETTE_TYPES = Object.keys(PALETTE) as PaletteType[]
 
 type Edit =
   { type: 'undo' } | { type: 'redo' } | { type: 'edit'; action: Action; at: number; single?: boolean }
@@ -158,7 +159,11 @@ export function App() {
           <Bench node={specimen} tokens={design.tokens} onPick={setPicked} />
         ) : (
           <div className="builder">
-            <Palette onAdd={(type) => add(type, PALETTE[type])} />
+            <Palette
+              types={PALETTE_TYPES}
+              label="화면에 추가할 요소"
+              onPick={(type) => add(type, PALETTE[type])}
+            />
             <Canvas
               design={design}
               selected={selected}

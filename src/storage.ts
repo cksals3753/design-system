@@ -11,6 +11,7 @@ import {
   type TokenId,
   type Tokens,
 } from './system'
+import { cleanLines } from './catalog'
 import { accepts } from './tree'
 
 const KEY = 'token-bench'
@@ -27,7 +28,12 @@ function readNode(v: unknown, parent?: Node): Node | null {
   const node: Node = { id: v.id, type: v.type as Node['type'] }
   if (parent ? !accepts(parent.type, node.type) : node.type !== 'page') return null
   if (typeof v.text === 'string') node.text = v.text
-  if (Array.isArray(v.options)) node.options = [...new Set(v.options.filter((o) => typeof o === 'string'))]
+  if (Array.isArray(v.options))
+    node.options = cleanLines(
+      node.type,
+      v.options.filter((o) => typeof o === 'string'),
+    )
+  if (typeof v.value === 'number') node.value = v.value
   if (v.disabled === true) node.disabled = true
   if (Array.isArray(v.children)) {
     const children = v.children.map((c) => readNode(c, node))

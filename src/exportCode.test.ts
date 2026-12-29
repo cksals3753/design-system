@@ -5,7 +5,7 @@ import { createDesign, reduce, type Design } from './system'
 import { move } from './tree'
 
 const design = createDesign(sample)
-const files = (d: Design) => exportCode(d, '/* 편집기용 */\n.card { gap: 12px; }').map((f) => f.code)
+const files = (d: Design) => exportCode(d, '/* 편집기용 */\n.card { gap: 12px; }', '').map((f) => f.code)
 
 test('바꾼 규칙은 CSS 변수 한 곳에만 나타난다', () => {
   const [css, , screen] = files(reduce(design, { type: 'setToken', token: 'primary', value: '#123456' }))
@@ -45,4 +45,18 @@ test('JSX에서 특별한 글자는 문자열로 감싼다', () => {
   )[2]
   expect(code).toContain(`<Title>{${JSON.stringify(text)}}</Title>`)
   expect(code).toContain(`placeholder={${JSON.stringify(text)}}`)
+})
+
+test('컴포넌트 파일에는 편집기가 쓰는 코드가 그대로 들어가고, 강조 색은 타입을 알려 준다', () => {
+  const kit = "import { useId } from 'react'\n\nexport const a = 1\n"
+  expect(exportCode(design, '', kit)[1].code).toBe(
+    "import { useId } from 'react'\nimport './design-system.css'\n\nexport const a = 1\n",
+  )
+  const root = {
+    ...sample,
+    children: [{ id: 'c', type: 'card', children: [{ id: 's', type: 'switch', text: '알림' }] }],
+  }
+  const screen = files({ ...design, root, overrides: { s: { accent: '#aa0000' } } } as Design)[2]
+  expect(screen).toContain("import type { CSSProperties } from 'react'")
+  expect(screen).toContain("<Switch style={{ '--accent': '#aa0000' } as CSSProperties}>알림</Switch>")
 })

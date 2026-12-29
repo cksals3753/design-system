@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import shape from './components.css?raw'
 import { exportCode, type CodeFile } from './exportCode'
+import kit from './kit.tsx?raw'
 import type { Design } from './system'
 
 function download({ name, code }: CodeFile) {
@@ -14,7 +15,7 @@ function download({ name, code }: CodeFile) {
 
 export function ExportDialog({ design, onClose }: { design: Design; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const files = useMemo(() => exportCode(design, shape), [design])
+  const files = useMemo(() => exportCode(design, shape, kit), [design])
   const [index, setIndex] = useState(0)
   const [message, setMessage] = useState('')
   const file = files[index]
@@ -34,7 +35,7 @@ export function ExportDialog({ design, onClose }: { design: Design; onClose: () 
   }
 
   return (
-    <dialog ref={dialog} aria-labelledby="export-title" onClose={onClose}>
+    <dialog ref={dialog} className="export" aria-labelledby="export-title" onClose={onClose}>
       <h1 id="export-title">코드 내보내기</h1>
       <p>파일 세 개를 React 프로젝트의 같은 폴더에 넣으면 이 화면이 그대로 나와요.</p>
       <div className="files" role="group" aria-label="파일">

@@ -38,9 +38,10 @@ export function Canvas({ design, selected, affected, issues, onSelect, onMove }:
       }}
       // 끄는 동안 글자가 선택되지 않게 한다.
       onMouseDown={(e) => e.preventDefault()}
-      onClick={(e) => {
-        // 체크박스나 라디오가 눌리지 않고 고르기만 되게 한다.
+      // 안의 버튼이나 체크박스가 반응하기 전에 가로채서, 고르기만 되게 한다.
+      onClickCapture={(e) => {
         e.preventDefault()
+        e.stopPropagation()
         pick(e.target)
       }}
       onFocus={(e) => pick(e.target)}

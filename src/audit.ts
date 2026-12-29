@@ -29,7 +29,20 @@ export interface Fix {
 const LARGE = new Set<Node['type']>(['title'])
 
 /** 테두리가 없으면 어디인지 알 수 없는 요소 */
-const FIELDS = new Set<Node['type']>(['input', 'textarea', 'select'])
+const FIELDS = new Set<Node['type']>([
+  'input',
+  'textarea',
+  'select',
+  'number',
+  'date',
+  'search',
+  'password',
+  'file',
+  'segmented',
+])
+
+/** 강조 색을 작은 글자에 쓰는 요소 */
+const ACCENT_TEXT = new Set<Node['type']>(['tabs', 'breadcrumbs', 'pagination', 'steps', 'segmented'])
 
 export const passes = (c: Check) => c.ratio >= c.need
 
@@ -53,7 +66,7 @@ export function audit({ root, tokens, overrides }: Design): Check[] {
     const back = source('background') ?? behind
     check('text', source('color'), back, LARGE.has(node.type) ? 3 : 4.5)
     if (FIELDS.has(node.type)) check('edge', source('border'), behind, 3)
-    check('accent', source('accent'), behind, 3)
+    check('accent', source('accent'), back, ACCENT_TEXT.has(node.type) ? 4.5 : 3)
     for (const child of node.children ?? []) visit(child, back)
   }
   visit(root, null)

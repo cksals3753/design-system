@@ -15,7 +15,8 @@ const checksOf = (d: typeof design, type: SpecimenType) =>
 test('처음 규칙에서는 모든 요소가 대비 기준을 통과한다', () => {
   for (const type of types) {
     const checks = checksOf(design, type)
-    expect(checks.length, type).toBeGreaterThan(0)
+    // 글자가 없는 구분선과 로딩 자리만 검사할 것이 없다.
+    expect(checks.length > 0, type).toBe(type !== 'divider' && type !== 'skeleton')
     expect(checks.every(passes), type).toBe(true)
   }
   expect(checksOf(design, 'radio').map((c) => c.kind)).toEqual(['text', 'accent'])
@@ -32,8 +33,9 @@ test('제안한 색은 써 보는 요소와 예시 화면 모두에서 통과한
   expect(roots.flatMap((root) => audit({ ...fixed, root })).every(passes)).toBe(true)
 })
 
-test('선택지는 빈 줄과 겹치는 줄을 뺀다', () => {
-  expect(parseOptions('빨강\n\n 파랑 \n빨강\n')).toEqual(['빨강', '파랑'])
+test('빈 줄은 빼고, 고르는 요소의 선택지만 겹치지 않게 한다', () => {
+  expect(parseOptions('list', '빨강\n\n빨강')).toEqual(['빨강', '빨강'])
+  expect(parseOptions('select', '빨강\n\n 파랑 \n빨강\n')).toEqual(['빨강', '파랑'])
 })
 
 test('요소 하나를 쓰는 코드를 만든다', () => {
@@ -43,6 +45,9 @@ test('요소 하나를 쓰는 코드를 만든다', () => {
   )
   expect(code('radio')).toBe('<RadioGroup label="만들 그릇" options={["컵", "접시", "화병"]} />')
   expect(code('checkbox')).toBe('<Checkbox>앞치마를 빌릴게요</Checkbox>')
+  expect(code('progress', { value: 500 })).toBe('<Progress label="가마 굽기" value={100} />')
+  expect(code('table', { options: ['가 | 나', '1|2'] })).toBe('<Table rows={[["가", "나"], ["1", "2"]]} />')
+  expect(code('divider')).toBe('<Divider />')
 })
 
 const add = (d: Design, selected: string, type: keyof typeof PALETTE) => {
@@ -90,7 +95,7 @@ test('고친 내용은 저장과 코드에 그대로 남는다', () => {
   const content = { text: '도자기', options: ['컵', '접시'], disabled: true }
   const d = reduce(added, { type: 'edit', id, content })
   expect(parse(serialize(d))).toEqual(d)
-  expect(exportCode(d, '')[2].code).toContain(
-    '<Select disabled aria-label="도자기" options={["컵", "접시"]} />',
+  expect(exportCode(d, '', '')[2].code).toContain(
+    '<Select disabled label="도자기" options={["컵", "접시"]} />',
   )
 })

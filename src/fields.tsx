@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ChangeEvent } from 'react'
 import { fixesFor, passes, type Check, type Source } from './audit'
-import { isSpecimen, parseOptions } from './specimen'
+import { CATALOG } from './catalog'
+import { parseOptions } from './specimen'
 import {
   affectedBy,
   parseHex,
@@ -128,18 +129,38 @@ export function ColorField({
   )
 }
 
-/** 글자, 선택지, 비활성 상태. 담기만 하는 요소는 고칠 내용이 없다. */
+/** 요소마다 고칠 수 있는 내용. 구분선이나 담기만 하는 요소는 없다. */
 export function ContentFields({ node, onChange }: { node: Node; onChange: (content: Content) => void }) {
-  if (node.text === undefined) return null
+  const { text, list, number, disables } = CATALOG[node.type]
+  if (!text && !list && !number) return null
   return (
     <section className="settings" aria-label="내용">
       <h2>내용</h2>
-      <label>
-        글자
-        <input type="text" value={node.text} onChange={(e) => onChange({ text: e.target.value })} />
-      </label>
-      {node.options && <OptionsField value={node.options} onChange={(options) => onChange({ options })} />}
-      {isSpecimen(node.type) && (
+      {text && (
+        <label>
+          글자
+          <input type="text" value={node.text ?? ''} onChange={(e) => onChange({ text: e.target.value })} />
+        </label>
+      )}
+      {list && (
+        <Draft
+          label={list.label}
+          rows={list.as === 'one' ? 2 : 4}
+          value={(node.options ?? []).join('\n')}
+          onChange={(v) => onChange({ options: parseOptions(node.type, v) })}
+        />
+      )}
+      {number && (
+        <Draft
+          label={number.label}
+          value={String(node.value ?? 0)}
+          onChange={(v) => {
+            const n = Number(v)
+            if (v.trim() && Number.isInteger(n) && n >= number.min && n <= number.max) onChange({ value: n })
+          }}
+        />
+      )}
+      {disables && (
         <label className="check">
           <input
             type="checkbox"
@@ -153,21 +174,32 @@ export function ContentFields({ node, onChange }: { node: Node; onChange: (conte
   )
 }
 
-function OptionsField({ value, onChange }: { value: string[]; onChange: (options: string[]) => void }) {
-  // 줄을 바꾸는 중의 빈 줄은 선택지가 아니지만 입력칸에는 남아 있어야 한다.
+/** 치는 중의 빈 줄이나 지운 숫자는 아직 내용이 아니지만 입력칸에는 남아 있어야 한다. */
+function Draft({
+  label,
+  rows,
+  value,
+  onChange,
+}: {
+  label: string
+  /** 있으면 여러 줄 입력 */
+  rows?: number
+  value: string
+  onChange: (value: string) => void
+}) {
   const [draft, setDraft] = useState<string | null>(null)
+  const props = {
+    value: draft ?? value,
+    onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setDraft(e.target.value)
+      onChange(e.target.value)
+    },
+    onBlur: () => setDraft(null),
+  }
   return (
     <label>
-      선택지 (한 줄에 하나)
-      <textarea
-        rows={4}
-        value={draft ?? value.join('\n')}
-        onChange={(e) => {
-          setDraft(e.target.value)
-          onChange(parseOptions(e.target.value))
-        }}
-        onBlur={() => setDraft(null)}
-      />
+      {label}
+      {rows ? <textarea rows={rows} {...props} /> : <input type="text" inputMode="numeric" {...props} />}
     </label>
   )
 }

@@ -1,4 +1,6 @@
-import { memo, type CSSProperties } from 'react'
+import { memo, type ComponentType, type CSSProperties, type ReactNode } from 'react'
+import { CATALOG, toProps } from './catalog'
+import * as kit from './kit'
 import { cssVar, SLOT_PROPERTY, slotsOf, type Node, type Overrides, type Slot, type TokenId } from './system'
 
 interface Props {
@@ -12,10 +14,10 @@ interface Props {
   live?: boolean
 }
 
+/** 내보내는 컴포넌트(kit.tsx)로 그대로 그린다. 그래서 편집기와 내보낸 코드가 달라지지 않는다. */
 export const Element = memo(function Element(all: Props) {
   const { node, overrides, selected, affected, issues, live } = all
-  const { text, options = [], disabled } = node
-  const style: CSSProperties = {}
+  const style: Record<string, string> = {}
   for (const [slot, token] of Object.entries(slotsOf(node.type)) as [Slot, TokenId][])
     style[SLOT_PROPERTY[slot].react] = overrides?.[node.id]?.[slot] ?? `var(${cssVar(token)})`
   const props = {
@@ -23,69 +25,29 @@ export const Element = memo(function Element(all: Props) {
     'data-selected': node.id === selected || undefined,
     'data-affected': affected?.has(node.id) || undefined,
     'data-issue': issues?.has(node.id) || undefined,
-    className: node.type,
-    style,
+    style: style as CSSProperties,
   }
-  switch (node.type) {
-    case 'primaryButton':
-    case 'secondaryButton':
-      return (
-        <button type="button" disabled={disabled} {...props}>
-          {text}
-        </button>
-      )
-    case 'input':
-      return <input {...props} disabled={disabled} readOnly={!live} placeholder={text} aria-label={text} />
-    case 'textarea':
-      return <textarea {...props} disabled={disabled} readOnly={!live} placeholder={text} aria-label={text} />
-    case 'select':
-      return (
-        <div {...props}>
-          <select disabled={disabled} aria-label={text}>
-            {options.map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </select>
-        </div>
-      )
-    case 'radio':
-      return (
-        <fieldset {...props} disabled={disabled}>
-          <legend>{text}</legend>
-          {options.map((o) => (
-            <label key={o}>
-              <input type="radio" name={node.id} value={o} />
-              {o}
-            </label>
-          ))}
-        </fieldset>
-      )
-    case 'checkbox':
-      return (
-        <label {...props}>
-          <input type="checkbox" disabled={disabled} />
-          {text}
-        </label>
-      )
-    case 'slider':
-      return (
-        <label {...props}>
-          {text}
-          <input type="range" disabled={disabled} />
-        </label>
-      )
-    case 'title':
-      return <h2 {...props}>{text}</h2>
-    case 'body':
-    case 'link':
-      return <p {...props}>{text}</p>
-    default:
-      return (
-        <div {...props}>
-          {node.children?.map((child) => (
-            <Element key={child.id} {...all} node={child} />
-          ))}
-        </div>
-      )
-  }
+  const { group, react, fixed, typed } = CATALOG[node.type]
+  if (group === '배치')
+    return (
+      <div {...props} className={node.type}>
+        {node.children?.map((child) => (
+          <Element key={child.id} {...all} node={child} />
+        ))}
+      </div>
+    )
+  const Component = kit[react] as ComponentType<Record<string, unknown>>
+  const { children, ...rest } = toProps(node)
+  return (
+    <Component
+      // 처음 값은 만들 때 한 번만 읽히므로, 바뀌면 새로 만든다.
+      key={JSON.stringify([node.value, node.options])}
+      {...fixed}
+      {...rest}
+      {...(typed && !live && { readOnly: true })}
+      {...props}
+    >
+      {children as ReactNode}
+    </Component>
+  )
 })

@@ -4,16 +4,28 @@
   box-sizing: border-box;
 }
 /* 요소 이름으로 고르면 아래의 굵기 규칙보다 우선해서 클래스로 적는다 */
-.input,
-.textarea,
-.select select,
-.primaryButton,
-.secondaryButton {
+:is(.input, .textarea, .search, .password, .date, .file),
+:is(.primaryButton, .secondaryButton, .dangerButton, .textButton),
+:is(.select select, .number input),
+:is(.number, .tabs, .breadcrumbs, .pagination, .menu, .tooltip, .modal) button {
   font: inherit;
+}
+:is(.number, .tabs, .breadcrumbs, .pagination, .menu, .tooltip, .modal) button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
 }
 .title,
 .body,
-.link {
+.link,
+.quote,
+.code,
+.list,
+.tags,
+.steps,
+.divider {
   margin: 0;
 }
 .page {
@@ -57,7 +69,12 @@
 
 .input,
 .textarea,
-.select {
+.select,
+.search,
+.password,
+.date,
+.file,
+.number {
   width: 100%;
   height: 44px;
   padding: 0 12px;
@@ -66,7 +83,8 @@
 }
 
 .primaryButton,
-.secondaryButton {
+.secondaryButton,
+.dangerButton {
   height: 44px;
   padding: 0 18px;
   border: 1px solid;
@@ -74,15 +92,16 @@
   font-weight: 600;
 }
 .primaryButton:hover:enabled,
-.secondaryButton:hover:enabled {
+.secondaryButton:hover:enabled,
+.dangerButton:hover:enabled {
   filter: brightness(0.94);
 }
 .primaryButton:active:enabled,
-.secondaryButton:active:enabled {
+.secondaryButton:active:enabled,
+.dangerButton:active:enabled {
   filter: brightness(0.86);
 }
-.input::placeholder,
-.textarea::placeholder {
+:is(.input, .textarea, .search, .password)::placeholder {
   color: inherit;
   opacity: 1;
 }
@@ -154,22 +173,582 @@
   margin: 0;
 }
 
-.primaryButton:disabled,
-.secondaryButton:disabled,
-.input:disabled,
-.textarea:disabled,
-.select:has(:disabled),
-.radio:disabled,
-.checkbox:has(:disabled),
-.slider:has(:disabled) {
+.radio,
+.checkbox,
+.slider {
+  accent-color: var(--accent);
+}
+
+.textButton {
+  height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+.textButton:hover:enabled,
+.anchor {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.anchor {
+  justify-self: start;
+}
+
+.search,
+.password,
+.date {
+  appearance: none;
+}
+.date {
+  display: block;
+  text-align: left;
+}
+.file {
+  padding: 5px;
+}
+.file::file-selector-button {
+  height: 32px;
+  margin-right: 10px;
+  padding: 0 12px;
+  border: 1px solid;
+  border-color: inherit;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.number {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  padding: 0;
+}
+.number button {
+  font-size: 20px;
+}
+.number input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: center;
+  appearance: textfield;
+}
+.number input::-webkit-inner-spin-button {
+  display: none;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+}
+/* 켜짐은 색뿐 아니라 손잡이의 자리와 채움으로도 알 수 있다 */
+.switch input {
+  flex: none;
+  display: grid;
+  align-items: center;
+  width: 46px;
+  height: 26px;
+  margin: 0;
+  padding: 0 3px;
+  border: 2px solid;
+  border-radius: 13px;
+  color: inherit;
+  appearance: none;
+}
+.switch input::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border: 2px solid;
+  border-radius: 50%;
+  transition: translate 0.15s;
+}
+.switch input:checked {
+  color: var(--accent);
+}
+.switch input:checked::before {
+  background: currentColor;
+  translate: 20px;
+}
+
+.segmented,
+.rating {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border-width: 0;
+  border-style: solid;
+}
+.segmented legend,
+.rating legend {
+  padding: 0 0 6px;
+  font-weight: 600;
+}
+.segmented div {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  border-color: inherit;
+}
+.segmented label,
+.rating label {
+  position: relative;
+  border-color: inherit;
+}
+.segmented input,
+.rating input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.segmented span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  margin-left: -1px;
+  padding: 0 8px;
+  border: 1px solid;
+  border-color: inherit;
+  text-align: center;
+}
+.segmented label:first-child span {
+  margin-left: 0;
+  border-radius: 8px 0 0 8px;
+}
+.segmented label:last-child span {
+  border-radius: 0 8px 8px 0;
+}
+.segmented label:only-child span {
+  border-radius: 8px;
+}
+.segmented :checked + span {
+  position: relative;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.rating label {
+  display: inline-block;
+}
+.rating span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 40px;
+  color: var(--accent);
+  font-size: 28px;
+  line-height: 1;
+}
+:is(.segmented, .rating) :focus-visible + span {
+  outline: 2px solid;
+  outline-offset: 2px;
+}
+
+.quote {
+  padding: 4px 0 4px 14px;
+  border-left: 3px solid var(--accent);
+}
+.code {
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font:
+    13px/1.6 ui-monospace,
+    Menlo,
+    monospace;
+}
+.list {
+  padding-left: 20px;
+}
+.list li::marker {
+  color: var(--accent);
+}
+.list li + li {
+  margin-top: 4px;
+}
+
+.badge,
+.avatar,
+.menu,
+.tooltip,
+.modal {
+  justify-self: start;
+}
+.badge {
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+.tags li {
+  padding: 2px 10px;
+  border: 1px solid;
+  border-color: inherit;
+  border-radius: 14px;
+  font-size: 14px;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-weight: 600;
+}
+.image {
+  display: grid;
+  place-items: center;
+  place-content: center;
+  gap: 6px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.divider {
+  width: 100%;
+  border: 0 solid;
+  border-top-width: 1px;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table :is(th, td) {
+  padding: 8px 6px;
+  border: 0 solid;
+  border-bottom-width: 1px;
+  border-color: inherit;
+  text-align: left;
+}
+.table :is(thead, tbody, tr) {
+  border-color: inherit;
+}
+.stat {
+  font-size: 14px;
+}
+.stat strong {
+  display: block;
+  color: var(--accent);
+  font-size: 30px;
+  line-height: 1.3;
+}
+
+:is(.infoAlert, .successAlert, .warningAlert, .dangerAlert) {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid;
+  border-radius: 8px;
+}
+:is(.infoAlert, .successAlert, .warningAlert, .dangerAlert) span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border: 1.5px solid;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+.progress div {
+  overflow: hidden;
+  width: 100%;
+  height: 12px;
+  border: 1px solid;
+  border-color: inherit;
+  border-radius: 6px;
+}
+.progress i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.spinner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.spinner i {
+  width: 24px;
+  height: 24px;
+  border: 3px solid;
+  border-color: inherit;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+.skeleton {
+  width: 100%;
+  height: 72px;
+  border-radius: 8px;
+  animation: pulse 1.4s ease-in-out infinite alternate;
+}
+@keyframes pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner i,
+  .skeleton {
+    animation: none;
+  }
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border: 0 solid;
+  border-bottom-width: 1px;
+}
+.tabs button {
+  flex: none;
+  height: 42px;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+}
+.tabs [aria-current] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+}
+.breadcrumbs button {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.breadcrumbs button::after {
+  content: '›';
+  display: inline-block;
+  margin: 0 8px;
+}
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pagination button {
+  min-width: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.pagination button:hover:enabled {
+  border-color: inherit;
+}
+.pagination [aria-current] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.steps {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  font-size: 14px;
+  text-align: center;
+  list-style: none;
+}
+.steps li {
+  border-color: inherit;
+}
+.steps span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: 0 auto 4px;
+  border: 1.5px solid;
+  border-color: inherit;
+  border-radius: 50%;
+}
+.steps [data-done] span {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.steps [aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.steps [aria-current] span {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.accordion {
+  border: 1px solid;
+  border-radius: 8px;
+}
+.accordion summary {
+  padding: 10px 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.accordion p {
+  margin: 0;
+  padding: 0 14px 12px;
+}
+.menu,
+.tooltip,
+.modal {
+  position: relative;
+  border-width: 0;
+  border-style: solid;
+}
+.menu > button,
+.modal > button {
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid;
+  border-color: inherit;
+  border-radius: 8px;
+}
+.menu > button::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 10px;
+  border: solid;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-3px) rotate(45deg);
+}
+.menu ul {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid;
+  border-color: inherit;
+  border-radius: 8px;
+  background: inherit;
+  list-style: none;
+}
+.menu li button {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 6px;
+  text-align: left;
+  white-space: nowrap;
+}
+.menu li button:hover,
+.menu li button:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tooltip button {
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+.tooltip [role='tooltip'] {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 6px);
+  left: 0;
+  visibility: hidden;
+  width: max-content;
+  max-width: min(240px, 56vw);
+  padding: 8px 12px;
+  border: 1px solid;
+  border-color: inherit;
+  border-radius: 8px;
+  background: inherit;
+  font-size: 14px;
+}
+.tooltip:is(:hover, :focus-within) [role='tooltip'] {
+  visibility: visible;
+}
+.modal dialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid;
+  border-color: inherit;
+  border-radius: 12px;
+  background: inherit;
+  color: inherit;
+}
+.modal dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+.modal h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+}
+.modal p {
+  margin: 0 0 8px;
+}
+.modal form {
+  margin-top: 16px;
+  border-color: inherit;
+  text-align: right;
+}
+.modal form button {
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid;
+  border-color: inherit;
+  border-radius: 8px;
+}
+
+:is(.primaryButton, .secondaryButton, .dangerButton, .textButton):disabled,
+:is(.input, .textarea, .search, .password, .date, .file):disabled,
+:is(.radio, .segmented, .rating):disabled,
+:is(.select, .checkbox, .switch, .slider, .number):has(:disabled),
+.pagination :disabled {
   opacity: 0.45;
+  cursor: default;
 }
 
 /* 글자가 16px보다 작으면 iPhone이 입력할 때 화면을 확대한다 */
 @media (pointer: coarse) {
-  .input,
-  .textarea,
-  .select select {
+  :is(.input, .textarea, .search, .password, .date, .file),
+  :is(.select select, .number input) {
     font-size: 16px;
   }
 }

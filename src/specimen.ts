@@ -1,43 +1,33 @@
-import { flatten, type ComponentType, type Content, type Node } from './system'
+import { CATALOG, cleanLines } from './catalog'
+import { COMPONENTS, flatten, type ComponentType, type Content, type Node } from './system'
 import { accepts, type Place } from './tree'
 
-/** 하나씩 써 볼 수 있는 요소. 색은 만드는 화면과 같은 규칙을 따른다. */
-export const SPECIMENS = {
-  primaryButton: { text: '예약하기' },
-  secondaryButton: { text: '문의하기' },
-  input: { text: '이름' },
-  textarea: { text: '요청 사항' },
-  select: { text: '수업 시간', options: ['오전 10시', '오후 2시', '저녁 7시'] },
-  radio: { text: '만들 그릇', options: ['컵', '접시', '화병'] },
-  checkbox: { text: '앞치마를 빌릴게요' },
-  slider: { text: '그릇 크기' },
-} satisfies Partial<Record<ComponentType, Content>>
+export type PaletteType = Exclude<ComponentType, 'page'>
+export type SpecimenType = Exclude<PaletteType, 'card' | 'row'>
 
-export type SpecimenType = keyof typeof SPECIMENS
-
-export const isSpecimen = (type: ComponentType): type is SpecimenType => Object.hasOwn(SPECIMENS, type)
+const contents = <T extends ComponentType>(types: T[]) =>
+  Object.fromEntries(types.map((type) => [type, CATALOG[type].content])) as Record<T, Content>
 
 /** 화면에 새로 넣을 수 있는 요소와 처음 내용 */
-export const PALETTE = {
-  ...SPECIMENS,
-  title: { text: '제목' },
-  body: { text: '설명을 적어 주세요.' },
-  link: { text: '강조할 글자' },
-  row: {},
-  card: {},
-} satisfies Partial<Record<ComponentType, Content>>
+export const PALETTE = contents(
+  (Object.keys(COMPONENTS) as ComponentType[]).filter((type): type is PaletteType => type !== 'page'),
+)
+/** 하나씩 써 볼 수 있는 요소. 담기만 하는 요소는 빠진다. */
+export const SPECIMENS = contents(
+  (Object.keys(PALETTE) as PaletteType[]).filter(
+    (type): type is SpecimenType => CATALOG[type].group !== '배치',
+  ),
+)
 
-export type PaletteType = keyof typeof PALETTE
-
-/** 한 줄에 하나씩 적은 선택지. 빈 줄과 겹치는 줄은 뺀다. */
-export const parseOptions = (text: string) => [
-  ...new Set(
+/** 한 줄에 하나씩 적은 내용. 빈 줄은 뺀다. */
+export const parseOptions = (type: ComponentType, text: string) =>
+  cleanLines(
+    type,
     text
       .split('\n')
       .map((o) => o.trim())
       .filter(Boolean),
-  ),
-]
+  )
 
 export const toNode = (type: SpecimenType, content: Content): Node => ({
   id: `specimen-${type}`,
