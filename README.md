@@ -4,7 +4,7 @@
 
 **[바로 써보기 → cksals3753.github.io/design-system](https://cksals3753.github.io/design-system/)**
 
-![입력창을 다른 카드로 옮기고, 주요 색을 노란색으로 바꿔 대비 경고가 뜨자 제안된 색을 적용한 뒤, React 코드로 내보내는 화면](docs/tour.gif)
+![입력창을 다른 카드로 옮기고, 요소 하나씩 탭에서 버튼과 라디오를 써 본 뒤, 강조 색을 노란색으로 바꿔 대비 경고가 뜨자 제안된 색을 적용하고, 예시 화면도 함께 바뀐 것을 확인해 React 코드로 내보내는 화면](docs/tour.gif)
 
 ## 핵심
 
