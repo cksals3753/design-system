@@ -1,7 +1,7 @@
-import { Element } from './Element'
-import { variablesOf, type Design, type Mode } from './system'
-import type { Place } from './tree'
-import { useDrag } from './useDrag'
+import { Element } from '../common/Element'
+import { variablesOf, type Design, type Mode } from '../../utils/system'
+import type { Place } from '../../utils/tree'
+import { useDrag } from '../../hooks/useDrag'
 
 interface Props {
   design: Design

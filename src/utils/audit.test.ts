@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { audit, fixesFor, passes, type Check } from './audit'
 import { contrast, distance, nearest } from './color'
-import { sample } from './sample'
+import { sample } from '../data/sample'
 import { createDesign, reduce, viewOf, type Design, type Mode } from './system'
 
 const design = createDesign(sample)

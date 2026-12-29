@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { commit, redo, start, undo } from './history'
-import { sample } from './sample'
+import { sample } from '../data/sample'
 import { flatten } from './system'
 import { find, move, neighbor, placeOf, placesFor } from './tree'
 

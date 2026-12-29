@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import shape from './components.css?raw'
-import { exportCode, type CodeFile } from './exportCode'
-import kit from './kit.tsx?raw'
-import type { Design } from './system'
+import shape from '../../kit/components.css?raw'
+import { exportCode, type CodeFile } from '../../utils/exportCode'
+import kit from '../../kit/components.tsx?raw'
+import type { Design } from '../../utils/system'
 
 function download({ name, code }: CodeFile) {
   const url = URL.createObjectURL(new Blob([code], { type: 'text/plain' }))

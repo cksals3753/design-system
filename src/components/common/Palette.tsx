@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { CATALOG, GROUPS } from './catalog'
-import { COMPONENTS, type ComponentType } from './system'
+import { CATALOG, GROUPS } from '../../data/catalog'
+import { COMPONENTS, type ComponentType } from '../../utils/system'
 
 /** 종류를 고르고 그 안의 요소를 누른다. 요소를 넣을 때와 하나씩 써 볼 때 함께 쓴다. */
 export function Palette<T extends ComponentType>({

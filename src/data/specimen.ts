@@ -1,6 +1,6 @@
 import { CATALOG, cleanLines } from './catalog'
-import { COMPONENTS, flatten, type ComponentType, type Content, type Node } from './system'
-import { accepts, type Place } from './tree'
+import { COMPONENTS, flatten, type ComponentType, type Content, type Node } from '../utils/system'
+import { accepts, type Place } from '../utils/tree'
 
 export type PaletteType = Exclude<ComponentType, 'page'>
 export type SpecimenType = Exclude<PaletteType, 'card' | 'row'>

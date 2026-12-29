@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { sample } from './sample'
+import { sample } from '../data/sample'
 import {
   affectedBy,
   changedMode,

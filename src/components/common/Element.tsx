@@ -1,6 +1,6 @@
 import { memo, type ComponentType, type CSSProperties, type ReactNode } from 'react'
-import { CATALOG, toProps } from './catalog'
-import * as kit from './kit'
+import { CATALOG, toProps } from '../../data/catalog'
+import * as kit from '../../kit/components'
 import {
   cssVar,
   ownColor,
@@ -13,7 +13,7 @@ import {
   type SizeId,
   type Slot,
   type TokenId,
-} from './system'
+} from '../../utils/system'
 
 interface Props {
   node: Node
@@ -29,7 +29,7 @@ interface Props {
   live?: boolean
 }
 
-/** 내보내는 컴포넌트(kit.tsx)로 그대로 그린다. 그래서 편집기와 내보낸 코드가 달라지지 않는다. */
+/** 내보내는 컴포넌트(kit/components.tsx)로 그대로 그린다. 그래서 편집기와 내보낸 코드가 달라지지 않는다. */
 export const Element = memo(function Element(all: Props) {
   const { node, overrides, darkOverrides, ownSizes, selected, affected, issues, live } = all
   const style: Record<string, string | number> = {}

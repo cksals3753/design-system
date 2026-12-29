@@ -15,7 +15,7 @@ import {
   type Slot,
   type TokenId,
 } from './system'
-import { cleanLines } from './catalog'
+import { cleanLines } from '../data/catalog'
 import { accepts } from './tree'
 
 const KEY = 'token-bench'

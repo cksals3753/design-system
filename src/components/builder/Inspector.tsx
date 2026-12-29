@@ -1,10 +1,8 @@
-import type { Dispatch, ReactNode } from 'react'
-import type { Check } from './audit'
-import { ColorField, ContentFields, Contrast, OtherMode, SizeField } from './fields'
+import type { Dispatch } from 'react'
+import type { Check } from '../../utils/audit'
 import {
   affectedBy,
   COMPONENTS,
-  MODES,
   otherMode,
   pathTo,
   SIZES,
@@ -19,8 +17,15 @@ import {
   type RuleId,
   type Slot,
   type TokenId,
-} from './system'
-import { find, neighbor, placeOf } from './tree'
+} from '../../utils/system'
+import { ColorField } from '../fields/ColorField'
+import { ContentFields } from '../fields/ContentFields'
+import { Contrast } from '../fields/Contrast'
+import { OtherMode } from '../fields/OtherMode'
+import { SizeField } from '../fields/SizeField'
+import { Order } from './Order'
+import { Rule } from './Rule'
+import { Summary } from './Summary'
 
 export type Scope = 'token' | 'own'
 
@@ -179,119 +184,5 @@ export function Inspector({
         )
       })}
     </>
-  )
-}
-
-/** 규칙 하나를 바꾸는 칸. 가리키는 동안 함께 바뀔 요소를 화면에 표시한다. */
-function Rule({
-  mode,
-  label,
-  name,
-  own,
-  shared,
-  count,
-  onAim,
-  onClear,
-  children,
-}: {
-  /** 색은 모드마다 따로 정한다. 크기는 두 모드가 함께 써서 비워 둔다. */
-  mode?: Mode
-  label: string
-  /** 규칙 이름 */
-  name: string
-  /** 이 요소만 규칙에서 벗어나 있는지 */
-  own: boolean
-  /** 지금 바꾸면 규칙 전체가 바뀌는지 */
-  shared: boolean
-  count: number
-  onAim: (on: boolean) => void
-  onClear: () => void
-  children: ReactNode
-}) {
-  const where = mode ? `${MODES[mode]}에서 ` : ''
-  return (
-    <section
-      aria-label={name === label ? label : `${label}, ${name}`}
-      onPointerEnter={() => onAim(shared)}
-      onPointerLeave={() => onAim(false)}
-      onFocus={() => onAim(shared)}
-      onBlur={() => onAim(false)}
-    >
-      <h2>
-        {label}
-        <span>{own ? '이 요소에만 정한 값' : name}</span>
-      </h2>
-      {children}
-      <p className="hint">
-        {own ? (
-          <>
-            {where}이 요소만 규칙에서 벗어나 있어요.{' '}
-            <button type="button" onClick={onClear}>
-              ‘{name}’ 규칙으로 되돌리기
-            </button>
-          </>
-        ) : shared ? (
-          `바꾸면 ${where}요소 ${count}개가 함께 바뀌어요.`
-        ) : (
-          `${where}이 요소만 바뀌어요.`
-        )}
-      </p>
-    </section>
-  )
-}
-
-/** 다른 요소를 고르고 있어도 문제가 생기면 보이게 하고, 누를 때마다 다음 문제로 간다. */
-function Summary({
-  mode,
-  issues,
-  selected,
-  onSelect,
-}: {
-  mode: Mode
-  issues: ReadonlySet<string>
-  selected: string
-  onSelect: (id: string) => void
-}) {
-  const ids = [...issues]
-  const next = ids[(ids.indexOf(selected) + 1) % ids.length]
-  return (
-    <div className="summary" role="status">
-      {next ? (
-        <button type="button" className="box" onClick={() => onSelect(next)}>
-          대비 부족 {ids.length}곳 보기
-        </button>
-      ) : (
-        <p>{MODES[mode]}의 모든 글자가 읽기 쉬운 대비예요.</p>
-      )}
-    </div>
-  )
-}
-
-/** 끌기 어려운 사람도 같은 일을 할 수 있게 한 자리씩 옮기는 버튼 */
-function Order({ design, id, dispatch }: { design: Design; id: string; dispatch: Dispatch<Action> }) {
-  const place = placeOf(design.root, id)!
-  const parent = find(design.root, place.parent)!
-  const button = (step: 1 | -1, label: string, key: string) => {
-    const to = neighbor(design.root, id, step)
-    return (
-      <button
-        type="button"
-        className="box"
-        title={`${label} (${key})`}
-        disabled={!to}
-        onClick={() => to && dispatch({ type: 'move', id, to })}
-      >
-        {label}
-      </button>
-    )
-  }
-  return (
-    <div className="order">
-      <p role="status">
-        {COMPONENTS[parent.type].name} 안 {parent.children!.length}개 중 {place.index + 1}번째
-      </p>
-      {button(-1, '앞으로', 'Alt+↑')}
-      {button(1, '뒤로', 'Alt+↓')}
-    </div>
   )
 }

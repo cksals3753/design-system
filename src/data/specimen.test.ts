@@ -1,11 +1,20 @@
 import { expect, test } from 'vitest'
-import { audit, fixesFor, passes } from './audit'
-import { exportCode, usage } from './exportCode'
+import { audit, fixesFor, passes } from '../utils/audit'
+import { exportCode, usage } from '../utils/exportCode'
 import { sample } from './sample'
 import { onCard, PALETTE, parseOptions, place, SPECIMENS, toNode, type SpecimenType } from './specimen'
-import { parse, serialize } from './storage'
-import { createDesign, flatten, pathTo, reduce, viewOf, type Design, type Mode, type Node } from './system'
-import { find, placeOf } from './tree'
+import { parse, serialize } from '../utils/storage'
+import {
+  createDesign,
+  flatten,
+  pathTo,
+  reduce,
+  viewOf,
+  type Design,
+  type Mode,
+  type Node,
+} from '../utils/system'
+import { find, placeOf } from '../utils/tree'
 
 const design = createDesign(sample)
 const types = Object.keys(SPECIMENS) as SpecimenType[]

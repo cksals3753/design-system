@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { save } from './storage'
-import type { Design } from './system'
+import { save } from '../utils/storage'
+import type { Design } from '../utils/system'
 
 const DELAY = 300
 

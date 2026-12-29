@@ -1,4 +1,4 @@
-import { CATALOG, toProps } from './catalog'
+import { CATALOG, toProps } from '../data/catalog'
 import {
   COMPONENTS,
   cssVar,
@@ -134,7 +134,7 @@ ${write(design.root, design, '    ')}
 `
 }
 
-/** shape와 kit은 편집기가 함께 쓰는 components.css와 kit.tsx의 내용이다. */
+/** shape와 kit은 편집기가 함께 쓰는 kit/components.css와 kit/components.tsx의 내용이다. */
 export const exportCode = (design: Design, shape: string, kit: string): CodeFile[] => [
   { name: 'design-system.css', code: css(design, shape) },
   { name: 'components.tsx', code: components(kit) },

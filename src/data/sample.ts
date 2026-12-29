@@ -1,4 +1,4 @@
-import type { Node } from './system'
+import type { Node } from '../utils/system'
 
 /** 규칙이 여러 곳에 쓰이는 것을 보여주는 예시 화면 */
 export const sample: Node = {

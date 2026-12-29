@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { exportCode } from './exportCode'
-import { sample } from './sample'
+import { sample } from '../data/sample'
 import { createDesign, reduce, type Design } from './system'
 import { move } from './tree'
 

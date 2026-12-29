@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import type { Node } from './system'
-import { accepts, find, placeOf, samePlace, type Place } from './tree'
+import type { Node } from '../utils/system'
+import { accepts, find, placeOf, samePlace, type Place } from '../utils/tree'
 
 /** 이만큼 움직이기 전까지는 클릭으로 본다. */
 const THRESHOLD = 4

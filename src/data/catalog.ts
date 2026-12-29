@@ -1,12 +1,12 @@
-import type * as kit from './kit'
-import type { ComponentType, Content, Node } from './system'
+import type * as kit from '../kit/components'
+import type { ComponentType, Content, Node } from '../utils/system'
 
 export const GROUPS = ['버튼', '입력', '글', '표시', '상태', '이동', '펼침', '배치'] as const
 export type Group = (typeof GROUPS)[number]
 
 interface Entry {
   group: Group
-  /** kit.tsx의 어떤 컴포넌트로 그리고 내보내는지 */
+  /** kit/components.tsx의 어떤 컴포넌트로 그리고 내보내는지 */
   react: keyof typeof kit
   /** 이 요소를 정하는 고정 속성 */
   fixed?: Record<string, string>

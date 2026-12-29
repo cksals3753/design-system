@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
-import { audit, passes, type Check } from './audit'
-import { Bench, BenchSettings } from './Bench'
-import { Canvas } from './Canvas'
-import { commit, redo, start, undo, type History } from './history'
-import { ExportDialog } from './ExportDialog'
-import { Inspector, type Scope } from './Inspector'
-import { Palette } from './Palette'
-import { Panel } from './Panel'
-import { sample } from './sample'
-import { PALETTE, place, SPECIMENS, toNode, type PaletteType, type SpecimenType } from './specimen'
-import { load } from './storage'
+import { audit, passes, type Check } from './utils/audit'
+import { Bench } from './components/bench/Bench'
+import { BenchSettings } from './components/bench/BenchSettings'
+import { Canvas } from './components/builder/Canvas'
+import { commit, redo, start, undo, type History } from './utils/history'
+import { ExportDialog } from './components/common/ExportDialog'
+import { Inspector, type Scope } from './components/builder/Inspector'
+import { Palette } from './components/common/Palette'
+import { Panel } from './components/common/Panel'
+import { sample } from './data/sample'
+import { PALETTE, place, SPECIMENS, toNode, type PaletteType, type SpecimenType } from './data/specimen'
+import { load } from './utils/storage'
 import {
   affectedBy,
   changedMode,
@@ -26,9 +27,9 @@ import {
   type Design,
   type Mode,
   type RuleId,
-} from './system'
-import { find, neighbor, placeOf, type Place } from './tree'
-import { useAutosave } from './useAutosave'
+} from './utils/system'
+import { find, neighbor, placeOf, type Place } from './utils/tree'
+import { useAutosave } from './hooks/useAutosave'
 
 const initial = createDesign(sample)
 const PALETTE_TYPES = Object.keys(PALETTE) as PaletteType[]
