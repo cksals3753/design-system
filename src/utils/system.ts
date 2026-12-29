@@ -147,11 +147,39 @@ export interface Node {
   /** 진행률이나 별 개수 같은 숫자 */
   value?: number
   disabled?: boolean
+  /** px, 또는 자리를 가득 채우는 full. 없으면 자동 */
+  width?: number | 'full'
+  /** px. 없으면 내용에 맞춘다. */
+  height?: number
   children?: Node[]
 }
 
+/** 요소 하나의 너비와 높이로 쓸 수 있는 범위(px) */
+export const DIMENSION = { min: 16, max: 1200 }
+/** 화면 자체는 브라우저 창에 맞춰진다. */
+export const hasDimensions = (type: ComponentType) => type !== 'page'
+
+/** 처음부터 높이가 정해진 요소. 나머지는 내용이 늘어나면 함께 커지게 최소 높이로 정한다. */
+const FIXED_HEIGHT = new Set<ComponentType>([
+  ...(['primaryButton', 'secondaryButton', 'dangerButton', 'textButton', 'menu', 'modal'] as const),
+  ...(['input', 'textarea', 'select', 'number', 'date', 'search', 'password', 'file'] as const),
+  ...(['avatar', 'image', 'skeleton'] as const),
+])
+
+/** 높이를 정해도 내용이 더 길면 늘어나는지 */
+export const growsWithContent = (type: ComponentType) => !FIXED_HEIGHT.has(type)
+
+/** 너비와 높이를 정한 React style. 최대 너비는 components.css가 맡는다. */
+export function dimensionStyle({ type, width, height }: Node): [string, string | number][] {
+  const style: [string, string | number][] = []
+  // 카드는 줄 안에서 줄어들 수 있게 flex-basis로 너비가 정해진다.
+  if (width) style.push([type === 'card' ? 'flexBasis' : 'width', width === 'full' ? '100%' : width])
+  if (height) style.push([growsWithContent(type) ? 'minHeight' : 'height', height])
+  return style
+}
+
 /** 요소마다 고칠 수 있는 내용 */
-export type Content = Pick<Node, 'text' | 'options' | 'value' | 'disabled'>
+export type Content = Pick<Node, 'text' | 'options' | 'value' | 'disabled' | 'width' | 'height'>
 
 /** 규칙을 벗어나 요소 하나에만 직접 입힌 색 */
 export type Overrides = Record<string, Partial<Record<Slot, string>>>

@@ -3,6 +3,7 @@ import { CATALOG, toProps } from '../../data/catalog'
 import * as kit from '../../kit/components'
 import {
   cssVar,
+  dimensionStyle,
   ownColor,
   ownSizeStyle,
   SLOT_PROPERTY,
@@ -40,6 +41,7 @@ export const Element = memo(function Element(all: Props) {
     const [name, own] = ownSizeStyle(node.type, size, value)
     style[name] = own
   }
+  for (const [name, value] of dimensionStyle(node)) style[name] = value
   const props = {
     'data-id': node.id,
     'data-selected': node.id === selected || undefined,

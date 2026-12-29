@@ -90,3 +90,12 @@ test('어두운 모드에만 입힌 색도 붙고, 두 모드가 같은 색이�
   expect(files(dark)[2]).toContain("borderColor: 'light-dark(var(--color-primary), #aa0000)'")
   expect(files(reduce(dark, { ...own, mode: 'light' }))[2]).toContain("{ borderColor: '#aa0000' }")
 })
+
+test('너비와 높이는 요소에 맞는 속성으로 적는다', () => {
+  let d = reduce(design, { type: 'edit', id: 'booking', content: { width: 500, height: 300 } })
+  d = reduce(d, { type: 'edit', id: 'booking-submit', content: { width: 'full', height: 60 } })
+  const screen = files(d)[2]
+  // 카드는 좁은 화면에서 줄어들고, 내용이 늘어나면 함께 커져야 한다.
+  expect(screen).toContain('<Card style={{ flexBasis: 500, minHeight: 300 }}>')
+  expect(screen).toContain("<Button style={{ width: '100%', height: 60 }}>예약하기</Button>")
+})

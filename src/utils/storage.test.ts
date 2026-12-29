@@ -66,3 +66,15 @@ test('어두운 모드의 색도 되살리고, 없던 때 저장한 내용에는
   expect(change((s) => delete (s as Partial<Design>).dark)).toEqual(design)
   expect(change((s) => (s.dark.tokens.primary = 'url(evil)'))).toEqual(design)
 })
+
+test('너비와 높이도 되살리고, 쓸 수 없는 값은 버린다', () => {
+  let d = reduce(design, { type: 'edit', id: 'booking', content: { width: 'full', height: 400 } })
+  d = reduce(d, { type: 'edit', id: 'booking-name', content: { width: 200 } })
+  expect(parse(serialize(d))).toEqual(d)
+  const bad = change((s) => {
+    Object.assign(s.root, { width: 300 })
+    Object.assign(s.root.children![0], { width: 'url(x)', height: 5 })
+    Object.assign(s.root.children![1], { width: 99999, height: 10.5 })
+  })
+  expect(bad).toEqual(design)
+})

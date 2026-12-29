@@ -37,6 +37,24 @@ const CASES: Record<string, (bench: Bench) => Promise<void>> = {
     await bench.scope('이 요소만')
     await bench.size('기본 모서리', 0)
   },
+  '너비와 높이를 바꾼 뒤': async (bench) => {
+    await select(bench, 'card-1')
+    await bench.dimension('너비', 520)
+    await bench.dimension('높이', 420)
+    for (const [id, width, height] of [
+      ['primaryButton-1', 180, 60],
+      ['input-1', 200, 36],
+      ['menu-1', 220, 52],
+      ['image-1', 160, 160],
+      ['body-1', 120, 80],
+    ] as const) {
+      await select(bench, id)
+      await bench.dimension('너비', width)
+      await bench.dimension('높이', height)
+    }
+    await select(bench, 'badge-1')
+    await bench.button('가득').click()
+  },
   '어두운 모드의 색을 바꾼 뒤': async (bench) => {
     await bench.toggleDark()
     await select(bench, 'title-1')
@@ -81,7 +99,8 @@ for (const [name, change] of Object.entries(CASES))
       await page.addStyleTag({
         content: `${still}
           .canvas { position: fixed; inset: 0; z-index: 9 }
-          .canvas [data-id] { outline: none !important }`,
+          .canvas [data-id] { outline: none !important }
+          .handles { display: none }`,
       })
       const editor = await page.screenshot()
 

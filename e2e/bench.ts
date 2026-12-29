@@ -54,6 +54,20 @@ export class Bench {
     await field.fill(String(px))
     await field.press('Enter')
   }
+  async dimension(axis: '너비' | '높이', px: number) {
+    const field = this.page.getByLabel(new RegExp(`^${axis} 숫자`))
+    await field.fill(String(px))
+    await field.press('Enter')
+  }
+  /** 고른 요소의 가장자리를 끈다. */
+  async stretch(edge: 'right' | 'bottom' | 'corner', x: number, y: number, beforeDrop?: () => Promise<void>) {
+    const box = (await this.page.locator(`.handles [data-edge=${edge}]`).boundingBox())!
+    const from: [number, number] = [box.x + box.width / 2, box.y + box.height / 2]
+    await this.drag(from, [from[0] + x, from[1] + y], beforeDrop)
+  }
+  async box(id: string) {
+    return (await this.el(id).boundingBox())!
+  }
   async toggleDark() {
     await this.button('어두운 모드').click()
   }

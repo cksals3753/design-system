@@ -1,7 +1,9 @@
 import {
   COMPONENTS,
+  DIMENSION,
   createDesign,
   flatten,
+  hasDimensions,
   parseHex,
   SIZES,
   sizesOf,
@@ -29,6 +31,9 @@ const size = (id: SizeId, v: unknown) =>
 
 const color = (v: unknown) => (typeof v === 'string' ? parseHex(v) : null)
 
+const isDimension = (v: unknown): v is number =>
+  Number.isInteger(v) && (v as number) >= DIMENSION.min && (v as number) <= DIMENSION.max
+
 function readNode(v: unknown, parent?: Node): Node | null {
   if (!isRecord(v) || typeof v.id !== 'string' || typeof v.type !== 'string') return null
   if (!Object.hasOwn(COMPONENTS, v.type)) return null
@@ -42,6 +47,10 @@ function readNode(v: unknown, parent?: Node): Node | null {
     )
   if (typeof v.value === 'number') node.value = v.value
   if (v.disabled === true) node.disabled = true
+  if (hasDimensions(node.type)) {
+    if (v.width === 'full' || isDimension(v.width)) node.width = v.width
+    if (isDimension(v.height)) node.height = v.height
+  }
   if (Array.isArray(v.children)) {
     const children = v.children.map((c) => readNode(c, node))
     if (children.includes(null)) return null

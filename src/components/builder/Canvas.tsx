@@ -1,7 +1,8 @@
 import { Element } from '../common/Element'
-import { variablesOf, type Design, type Mode } from '../../utils/system'
-import type { Place } from '../../utils/tree'
+import { hasDimensions, variablesOf, type Content, type Design, type Mode } from '../../utils/system'
+import { find, type Place } from '../../utils/tree'
 import { useDrag } from '../../hooks/useDrag'
+import { ResizeHandles } from './ResizeHandles'
 
 interface Props {
   design: Design
@@ -12,13 +13,15 @@ interface Props {
   issues: ReadonlySet<string>
   onSelect: (id: string) => void
   onMove: (id: string, to: Place) => void
+  onResize: (id: string, content: Content) => void
 }
 
 /**
  * 규칙은 CSS 변수로 한 번만 내려보내고 컴포넌트는 변수 이름만 안다.
  * 그래서 규칙이나 모드를 바꿔도 컴포넌트는 다시 렌더링되지 않고 브라우저가 모습만 바꾼다.
  */
-export function Canvas({ design, mode, selected, affected, issues, onSelect, onMove }: Props) {
+export function Canvas({ design, mode, selected, affected, issues, onSelect, onMove, onResize }: Props) {
+  const picked = find(design.root, selected)
   const drag = useDrag(design.root, (id, to) => {
     onSelect(id)
     onMove(id, to)
@@ -56,6 +59,9 @@ export function Canvas({ design, mode, selected, affected, issues, onSelect, onM
         affected={affected}
         issues={issues}
       />
+      {picked && hasDimensions(picked.type) && (
+        <ResizeHandles key={picked.id} node={picked} onResize={onResize} />
+      )}
       {drag.line && <div className="line" style={drag.line} />}
     </main>
   )

@@ -45,11 +45,15 @@
 /* 요소 하나에만 글자 크기를 정할 수 있게 저마다 규칙을 읽는다 */
 .card > *,
 .row > * {
+  max-width: 100%;
   font-size: var(--font-size);
 }
 
 .card {
   display: grid;
+  /* 넓게 정한 요소가 카드 밖으로 나가거나, 높게 정한 카드가 안의 요소를 늘리지 않게 한다 */
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--gap);
   flex: 0 1 340px;
   padding: var(--padding);
@@ -643,9 +647,13 @@
   border-width: 0;
   border-style: solid;
 }
+.menu,
+.modal {
+  display: grid;
+  height: 44px;
+}
 .menu > button,
 .modal > button {
-  height: 44px;
   padding: 0 16px;
   border: 1px solid;
   border-color: inherit;

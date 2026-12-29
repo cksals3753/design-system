@@ -221,6 +221,7 @@ export function App() {
               issues={issues}
               onSelect={select}
               onMove={move}
+              onResize={(id, content) => apply({ type: 'edit', id, content })}
             />
           </div>
         )}

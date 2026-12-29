@@ -28,6 +28,7 @@ export function Stage({ node, design, mode }: { node: Node; design: Design; mode
       >
         <div
           className="specimen"
+          data-wide={node.width ? '' : undefined}
           onClick={(e) => {
             const target = (e.target as HTMLElement).closest('button, a, summary')
             if (!target) return

@@ -30,6 +30,17 @@ test('가장 큰 글자와 여백에서도 모든 요소가 옆으로 넘치지 
   expect(wide).toEqual([])
 })
 
+test('컴퓨터에서 넓게 정한 크기도 휴대폰 너비에 맞게 줄어든다', async ({ bench, page }) => {
+  await bench.el('booking').click({ position: { x: 5, y: 5 } })
+  await bench.dimension('너비', 900)
+  await bench.el('booking-name').click()
+  await bench.dimension('너비', 900)
+  expect(await overflow(page, '.canvas')).toBe(0)
+  const [card, name] = [await bench.box('booking'), await bench.box('booking-name')]
+  expect(card.width).toBeLessThanOrEqual(320)
+  expect(name.x + name.width).toBeLessThanOrEqual(card.x + card.width)
+})
+
 test('패널을 접고 펴고, 넣은 요소가 가려지지 않는다', async ({ bench, page }) => {
   const bar = page.locator('.panel-bar')
   const canvas = page.locator('.canvas')
@@ -42,7 +53,10 @@ test('패널을 접고 펴고, 넣은 요소가 가려지지 않는다', async (
   await expect(canvas.locator('[data-selected]')).toBeInViewport({ ratio: 1 })
 })
 
-test('밀면 화면이 넘어가고, 고른 요소를 끌 때만 옮겨진다', async ({ bench, page }) => {
+test('밀면 화면이 넘어가고, 고른 요소를 끌 때만 옮겨지며, 손잡이로 크기를 바꾼다', async ({
+  bench,
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 780 })
   const client = await page.context().newCDPSession(page)
   const touch = async (from: [number, number], to: [number, number]) => {
@@ -67,4 +81,15 @@ test('밀면 화면이 넘어가고, 고른 요소를 끌 때만 옮겨진다', 
   await bench.el('booking-title').tap()
   await touch(await bench.at('booking-title'), await bench.at('booking-name', 0.5, 0.8))
   await expect.poll(async () => (await bench.children('booking'))[2]).toBe('booking-title')
+
+  // 손잡이를 끌면 화면이 넘어가거나 요소가 옮겨지지 않고 크기만 바뀐다.
+  await canvas.evaluate((e) => e.scrollTo(0, 0))
+  await bench.el('booking-name').tap()
+  const before = await bench.box('booking-name')
+  const handle = (await page.locator('.handles [data-edge=right]').boundingBox())!
+  const from: [number, number] = [handle.x + handle.width / 2, handle.y + handle.height / 2]
+  await touch(from, [from[0] - 100, from[1]])
+  await expect.poll(async () => (await bench.box('booking-name')).width).toBeLessThan(before.width - 90)
+  expect(await canvas.evaluate((e) => e.scrollTop)).toBe(0)
+  expect((await bench.children('booking'))[2]).toBe('booking-title')
 })

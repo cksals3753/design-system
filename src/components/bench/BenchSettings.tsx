@@ -26,6 +26,7 @@ import {
 import { ColorField } from '../fields/ColorField'
 import { ContentFields } from '../fields/ContentFields'
 import { Contrast } from '../fields/Contrast'
+import { DimensionFields } from '../fields/DimensionFields'
 import { OtherMode } from '../fields/OtherMode'
 import { SizeField } from '../fields/SizeField'
 
@@ -118,6 +119,7 @@ export function BenchSettings({
         </section>
       ))}
       <ContentFields key={node.type} node={node} onChange={onContent} />
+      <DimensionFields key={`${node.type}-dimensions`} node={node} onChange={onContent} />
       <section aria-label="코드">
         <h2>
           코드

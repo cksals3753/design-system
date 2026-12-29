@@ -21,6 +21,7 @@ import {
 import { ColorField } from '../fields/ColorField'
 import { ContentFields } from '../fields/ContentFields'
 import { Contrast } from '../fields/Contrast'
+import { DimensionFields } from '../fields/DimensionFields'
 import { OtherMode } from '../fields/OtherMode'
 import { SizeField } from '../fields/SizeField'
 import { Order } from './Order'
@@ -105,6 +106,11 @@ export function Inspector({
 
       <ContentFields
         key={node.id}
+        node={node}
+        onChange={(content) => dispatch({ type: 'edit', id: node.id, content })}
+      />
+      <DimensionFields
+        key={`${node.id}-dimensions`}
         node={node}
         onChange={(content) => dispatch({ type: 'edit', id: node.id, content })}
       />

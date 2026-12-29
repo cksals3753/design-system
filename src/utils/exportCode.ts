@@ -2,6 +2,7 @@ import { CATALOG, toProps } from '../data/catalog'
 import {
   COMPONENTS,
   cssVar,
+  dimensionStyle,
   flatten,
   ownColor,
   ownSizeStyle,
@@ -92,6 +93,7 @@ const ownStyle = (node: Node, { overrides, dark, ownSizes }: Own): [string, stri
   ...Object.entries(ownSizes[node.id] ?? {}).map(([size, value]) =>
     ownSizeStyle(node.type, size as SizeId, value),
   ),
+  ...dimensionStyle(node),
 ]
 /** CSS 변수는 React의 style 타입에 없어서 알려 줘야 한다. */
 const needsCast = (style: [string, unknown][]) => style.some(([name]) => name.startsWith('--'))
