@@ -3,9 +3,11 @@ import {
   cssVar,
   flatten,
   TOKENS,
+  SLOT_PROPERTY,
   type ComponentType,
   type Design,
   type Node,
+  type Overrides,
   type Slot,
   type TokenId,
 } from './system'
@@ -13,12 +15,6 @@ import {
 export interface CodeFile {
   name: string
   code: string
-}
-
-const PROPERTY: Record<Slot, [css: string, react: string]> = {
-  background: ['background', 'background'],
-  color: ['color', 'color'],
-  border: ['border-color', 'borderColor'],
 }
 
 /** 편집기의 요소가 어떤 React 컴포넌트가 되는지 */
@@ -32,6 +28,11 @@ const REACT: Record<ComponentType, { name: string; props?: string }> = {
   input: { name: 'Input' },
   primaryButton: { name: 'Button' },
   secondaryButton: { name: 'Button', props: ' variant="secondary"' },
+  textarea: { name: 'Textarea' },
+  select: { name: 'Select' },
+  radio: { name: 'RadioGroup' },
+  checkbox: { name: 'Checkbox' },
+  slider: { name: 'Slider' },
 }
 
 const TAGS = [
@@ -42,6 +43,7 @@ const TAGS = [
   ['Body', 'p', 'body'],
   ['Emphasis', 'p', 'link'],
   ['Input', 'input', 'input'],
+  ['Textarea', 'textarea', 'textarea'],
 ]
 
 function css({ tokens }: Design, shape: string): string {
@@ -50,7 +52,7 @@ function css({ tokens }: Design, shape: string): string {
   )
   const colors = Object.entries(COMPONENTS).flatMap(([type, { slots }]) => {
     const lines = Object.entries(slots).map(
-      ([slot, token]) => `  ${PROPERTY[slot as Slot][0]}: var(${cssVar(token)});`,
+      ([slot, token]) => `  ${SLOT_PROPERTY[slot as Slot].css}: var(${cssVar(token)});`,
     )
     return lines.length ? [`.${type} {\n${lines.join('\n')}\n}`] : []
   })
@@ -85,7 +87,7 @@ function components(): string {
   return <${tag} {...props} className={\`${className} \${className}\`} />
 }`,
   )
-  return `import type { ComponentProps } from 'react'
+  return `import { useId, type ComponentProps } from 'react'
 import './design-system.css'
 
 ${simple.join('\n\n')}
@@ -97,6 +99,58 @@ interface ButtonProps extends ComponentProps<'button'> {
 export function Button({ variant = 'primary', className = '', ...props }: ButtonProps) {
   return <button type="button" {...props} className={\`\${variant}Button \${className}\`} />
 }
+
+interface SelectProps extends ComponentProps<'select'> {
+  options: string[]
+}
+
+export function Select({ options, className = '', ...props }: SelectProps) {
+  return (
+    <select {...props} className={\`select \${className}\`}>
+      {options.map((option) => (
+        <option key={option}>{option}</option>
+      ))}
+    </select>
+  )
+}
+
+interface RadioGroupProps extends ComponentProps<'fieldset'> {
+  label: string
+  options: string[]
+}
+
+export function RadioGroup({ label, options, name, className = '', ...props }: RadioGroupProps) {
+  const id = useId()
+  return (
+    <fieldset {...props} className={\`radio \${className}\`}>
+      <legend>{label}</legend>
+      {options.map((option) => (
+        <label key={option}>
+          <input type="radio" name={name ?? id} value={option} />
+          {option}
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+export function Checkbox({ children, className = '', style, ...props }: ComponentProps<'input'>) {
+  return (
+    <label className={\`checkbox \${className}\`} style={style}>
+      <input {...props} type="checkbox" />
+      {children}
+    </label>
+  )
+}
+
+export function Slider({ children, className = '', style, ...props }: ComponentProps<'input'>) {
+  return (
+    <label className={\`slider \${className}\`} style={style}>
+      {children}
+      <input {...props} type="range" />
+    </label>
+  )
+}
 `
 }
 
@@ -104,26 +158,34 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
 const jsxText = (text: string) => (/[{}<>&'"\\]|^\s|\s$/.test(text) ? `{${JSON.stringify(text)}}` : text)
 const jsxValue = (text: string) => (/["\\&\n]/.test(text) ? `{${JSON.stringify(text)}}` : `"${text}"`)
 
+function write(node: Node, overrides: Overrides, indent: string): string {
+  const { name, props = '' } = REACT[node.type]
+  const own = Object.entries(overrides[node.id] ?? {})
+  const style = own.length
+    ? ` style={{ ${own.map(([slot, v]) => `${SLOT_PROPERTY[slot as Slot].react}: '${v}'`).join(', ')} }}`
+    : ''
+  const open = `${indent}<${name}${props}${style}${node.disabled ? ' disabled' : ''}`
+  const text = node.text ?? ''
+  const options = `options={[${(node.options ?? []).map((o) => JSON.stringify(o)).join(', ')}]}`
+  if (node.type === 'input' || node.type === 'textarea')
+    return `${open} aria-label=${jsxValue(text)} placeholder=${jsxValue(text)} />`
+  if (node.type === 'select') return `${open} aria-label=${jsxValue(text)} ${options} />`
+  if (node.type === 'radio') return `${open} label=${jsxValue(text)} ${options} />`
+  if (node.children?.length)
+    return `${open}>\n${node.children.map((c) => write(c, overrides, `${indent}  `)).join('\n')}\n${indent}</${name}>`
+  return text ? `${open}>${jsxText(text)}</${name}>` : `${open} />`
+}
+
+/** 요소 하나를 쓰는 코드 */
+export const usage = (node: Node) => write(node, {}, '')
+
 function screen({ root, overrides }: Design): string {
-  const write = (node: Node, indent: string): string => {
-    const { name, props = '' } = REACT[node.type]
-    const own = Object.entries(overrides[node.id] ?? {})
-    const style = own.length
-      ? ` style={{ ${own.map(([slot, v]) => `${PROPERTY[slot as Slot][1]}: '${v}'`).join(', ')} }}`
-      : ''
-    const open = `${indent}<${name}${props}${style}`
-    const text = node.text ?? ''
-    if (node.type === 'input') return `${open} aria-label=${jsxValue(text)} placeholder=${jsxValue(text)} />`
-    if (node.children?.length)
-      return `${open}>\n${node.children.map((c) => write(c, `${indent}  `)).join('\n')}\n${indent}</${name}>`
-    return text ? `${open}>${jsxText(text)}</${name}>` : `${open} />`
-  }
   const used = [...new Set(flatten(root).map((n) => REACT[n.type].name))].sort()
   return `import { ${used.join(', ')} } from './components'
 
 export function Screen() {
   return (
-${write(root, '    ')}
+${write(root, overrides, '    ')}
   )
 }
 `

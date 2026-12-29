@@ -1,7 +1,7 @@
-import { memo, type CSSProperties } from 'react'
-import { useDrag } from './useDrag'
+import { Element } from './Element'
+import { variablesOf, type Design } from './system'
 import type { Place } from './tree'
-import { cssVar, slotsOf, type Design, type Node, type Overrides, type Slot, type TokenId } from './system'
+import { useDrag } from './useDrag'
 
 interface Props {
   design: Design
@@ -22,17 +22,14 @@ export function Canvas({ design, selected, affected, issues, onSelect, onMove }:
     onSelect(id)
     onMove(id, to)
   })
-  const variables = Object.fromEntries(
-    Object.entries(design.tokens).map(([id, v]) => [cssVar(id as TokenId), v]),
-  )
   const pick = (target: EventTarget) => {
-    const id = (target as Element).closest<HTMLElement>('[data-id]')?.dataset.id
+    const id = (target as HTMLElement).closest<HTMLElement>('[data-id]')?.dataset.id
     if (id) onSelect(id)
   }
   return (
     <main
       className="canvas"
-      style={variables}
+      style={variablesOf(design.tokens)}
       aria-label="예시 화면"
       onPointerDown={(e) => {
         // 아래에서 기본 동작을 막으면 입력칸의 포커스가 남으므로 직접 풀어 준다.
@@ -55,58 +52,3 @@ export function Canvas({ design, selected, affected, issues, onSelect, onMove }:
     </main>
   )
 }
-
-interface ElementProps {
-  node: Node
-  overrides: Overrides
-  selected: string
-  affected: ReadonlySet<string>
-  issues: ReadonlySet<string>
-}
-
-const Element = memo(function Element({ node, overrides, selected, affected, issues }: ElementProps) {
-  const style: CSSProperties = {}
-  for (const [slot, token] of Object.entries(slotsOf(node.type))) {
-    const value = overrides[node.id]?.[slot as Slot] ?? `var(${cssVar(token)})`
-    style[slot === 'border' ? 'borderColor' : (slot as 'background' | 'color')] = value
-  }
-  const props = {
-    'data-id': node.id,
-    'data-selected': node.id === selected || undefined,
-    'data-affected': affected.has(node.id) || undefined,
-    'data-issue': issues.has(node.id) || undefined,
-    className: node.type,
-    style,
-  }
-  switch (node.type) {
-    case 'primaryButton':
-    case 'secondaryButton':
-      return (
-        <button type="button" {...props}>
-          {node.text}
-        </button>
-      )
-    case 'input':
-      return <input {...props} readOnly placeholder={node.text} aria-label={node.text} />
-    case 'title':
-      return <h2 {...props}>{node.text}</h2>
-    case 'body':
-    case 'link':
-      return <p {...props}>{node.text}</p>
-    default:
-      return (
-        <div {...props}>
-          {node.children?.map((child) => (
-            <Element
-              key={child.id}
-              node={child}
-              overrides={overrides}
-              selected={selected}
-              affected={affected}
-              issues={issues}
-            />
-          ))}
-        </div>
-      )
-  }
-})

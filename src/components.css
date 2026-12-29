@@ -5,6 +5,8 @@
 }
 /* 요소 이름으로 고르면 아래의 굵기 규칙보다 우선해서 클래스로 적는다 */
 .input,
+.textarea,
+.select,
 .primaryButton,
 .secondaryButton {
   font: inherit;
@@ -53,7 +55,9 @@
   font-weight: 600;
 }
 
-.input {
+.input,
+.textarea,
+.select {
   width: 100%;
   height: 44px;
   padding: 0 12px;
@@ -69,7 +73,74 @@
   border-radius: 8px;
   font-weight: 600;
 }
-.input::placeholder {
+.primaryButton:hover:enabled,
+.secondaryButton:hover:enabled {
+  filter: brightness(0.94);
+}
+.primaryButton:active:enabled,
+.secondaryButton:active:enabled {
+  filter: brightness(0.86);
+}
+.input::placeholder,
+.textarea::placeholder {
   color: inherit;
   opacity: 1;
+}
+.textarea {
+  display: block;
+  height: 112px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.radio {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.radio legend {
+  padding: 0 0 4px;
+  font-weight: 600;
+}
+.radio label,
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.radio input,
+.checkbox input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.slider {
+  display: grid;
+  gap: 8px;
+}
+.slider input {
+  width: 100%;
+  margin: 0;
+}
+
+.primaryButton:disabled,
+.secondaryButton:disabled,
+.input:disabled,
+.textarea:disabled,
+.select:disabled,
+.radio:disabled,
+.checkbox:has(:disabled),
+.slider:has(:disabled) {
+  opacity: 0.45;
+}
+
+/* 글자가 16px보다 작으면 iPhone이 입력할 때 화면을 확대한다 */
+@media (pointer: coarse) {
+  .input,
+  .textarea,
+  .select {
+    font-size: 16px;
+  }
 }

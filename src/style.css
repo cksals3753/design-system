@@ -9,13 +9,131 @@ body {
   word-break: keep-all;
 }
 button,
-input {
+input,
+textarea {
   font: inherit;
 }
 #root {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
   height: 100dvh;
+}
+
+/* 보기 전환과 요소 하나씩 써보기 */
+.workspace {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.modes {
+  display: flex;
+  gap: 20px;
+  padding: 0 20px;
+  border-bottom: 1px solid #d9dbe1;
+  background: #fff;
+}
+.modes button {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: #5d606b;
+  cursor: pointer;
+}
+.modes button:hover {
+  color: #1c1d22;
+}
+.modes [aria-pressed='true'] {
+  border-color: #1c1d22;
+  color: #1c1d22;
+  font-weight: 600;
+}
+.bench {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  background: #fff;
+  color: #1c1d22;
+}
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 20px;
+  border-bottom: 1px solid #d9dbe1;
+}
+.picker .plain {
+  flex: none;
+  scroll-margin: 0 20px;
+}
+.bench .page {
+  align-content: safe center;
+  overflow: auto;
+}
+.specimen {
+  width: min(340px, 100%);
+}
+.specimen:has(> button) {
+  width: auto;
+}
+.readout {
+  margin: 0;
+  padding: 10px 20px;
+  border-top: 1px solid #d9dbe1;
+  text-align: center;
+  font-size: 14px;
+  color: #5d606b;
+  overflow-wrap: anywhere;
+}
+:is(.modes, .picker) :focus-visible {
+  outline: 2px solid #7a4dff;
+  outline-offset: 2px;
+}
+.settings label {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: #5d606b;
+}
+.settings :is([type='text'], textarea) {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #c9ccd5;
+  border-radius: 8px;
+  background: #fff;
+  color: #1c1d22;
+  font-size: 15px;
+  resize: vertical;
+}
+.settings .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  color: inherit;
+}
+.settings .check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #1c1d22;
+}
+.usage {
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: #1c1d22;
+  color: #eceef3;
+  font:
+    13px/1.6 ui-monospace,
+    Menlo,
+    monospace;
 }
 
 /* 예시 화면: 색은 모두 규칙(CSS 변수)에서 온다 */
@@ -458,7 +576,19 @@ dialog pre {
     position: absolute;
     clip-path: inset(50%);
   }
-  .page {
+  .canvas .page {
     align-content: flex-start;
+  }
+  .picker {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .color [type='text'],
+  .settings :is([type='text'], textarea) {
+    font-size: 16px;
   }
 }

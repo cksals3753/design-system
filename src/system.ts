@@ -16,8 +16,20 @@ export const TOKENS = {
 export type TokenId = keyof typeof TOKENS
 export type Tokens = Record<TokenId, string>
 
-export type Slot = 'background' | 'color' | 'border'
-export const SLOT_NAMES: Record<Slot, string> = { background: '배경', color: '글자', border: '테두리' }
+export type Slot = 'background' | 'color' | 'border' | 'accent'
+export const SLOT_NAMES: Record<Slot, string> = {
+  background: '배경',
+  color: '글자',
+  border: '테두리',
+  accent: '강조',
+}
+export const SLOT_PROPERTY = {
+  background: { css: 'background', react: 'background' },
+  color: { css: 'color', react: 'color' },
+  border: { css: 'border-color', react: 'borderColor' },
+  // 상속되는 속성이라 바깥 요소에 주면 안의 라디오나 체크박스에 닿는다.
+  accent: { css: 'accent-color', react: 'accentColor' },
+} as const satisfies Record<Slot, { css: string; react: string }>
 
 /** 컴포넌트의 각 부분이 어떤 규칙을 따르는지. 색 값을 직접 적지 않는다. */
 export const COMPONENTS = {
@@ -36,6 +48,11 @@ export const COMPONENTS = {
     name: '보조 버튼',
     slots: { background: 'surface', color: 'primary', border: 'primary' },
   },
+  textarea: { name: '여러 줄 입력', slots: { background: 'surface', color: 'text', border: 'field' } },
+  select: { name: '셀렉트', slots: { background: 'surface', color: 'text', border: 'field' } },
+  radio: { name: '라디오', slots: { color: 'text', accent: 'primary' } },
+  checkbox: { name: '체크박스', slots: { color: 'text', accent: 'primary' } },
+  slider: { name: '슬라이더', slots: { color: 'text', accent: 'primary' } },
 } as const satisfies Record<string, { name: string; slots: Partial<Record<Slot, TokenId>> }>
 
 export type ComponentType = keyof typeof COMPONENTS
@@ -44,6 +61,9 @@ export interface Node {
   id: string
   type: ComponentType
   text?: string
+  /** 셀렉트와 라디오에서 고를 수 있는 것 */
+  options?: string[]
+  disabled?: boolean
   children?: Node[]
 }
 
@@ -97,6 +117,10 @@ export function reduce(design: Design, action: Action): Design {
 
 /** onPrimary → --color-on-primary */
 export const cssVar = (token: TokenId) => `--color-${token.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`
+
+/** 규칙을 CSS 변수로 내려보낼 때 쓰는 style */
+export const variablesOf = (tokens: Tokens) =>
+  Object.fromEntries(Object.entries(tokens).map(([id, value]) => [cssVar(id as TokenId), value]))
 
 export const slotsOf = (type: ComponentType): Partial<Record<Slot, TokenId>> => COMPONENTS[type].slots
 

@@ -11,7 +11,7 @@ export interface Source {
 
 export interface Check {
   id: string
-  kind: 'text' | 'edge'
+  kind: 'text' | 'edge' | 'accent'
   front: Source
   back: Source
   ratio: number
@@ -28,9 +28,12 @@ export interface Fix {
 /** 굵은 18.66px 이상은 큰 글자라 기준이 낮다. style.css의 .title이 여기에 해당한다. */
 const LARGE = new Set<Node['type']>(['title'])
 
+/** 테두리가 없으면 어디인지 알 수 없는 요소 */
+const FIELDS = new Set<Node['type']>(['input', 'textarea', 'select'])
+
 export const passes = (c: Check) => c.ratio >= c.need
 
-/** 화면의 모든 글자와, 배경만으로는 어디인지 알 수 없는 입력창 테두리를 검사한다. */
+/** 화면의 모든 글자와, 배경만으로는 어디인지 알 수 없는 입력창 테두리, 골랐는지 알려 주는 색을 검사한다. */
 export function audit({ root, tokens, overrides }: Design): Check[] {
   const checks: Check[] = []
   const visit = (node: Node, behind: Source | null) => {
@@ -46,7 +49,8 @@ export function audit({ root, tokens, overrides }: Design): Check[] {
     }
     const back = source('background') ?? behind
     check('text', source('color'), back, LARGE.has(node.type) ? 3 : 4.5)
-    if (node.type === 'input') check('edge', source('border'), behind, 3)
+    if (FIELDS.has(node.type)) check('edge', source('border'), behind, 3)
+    check('accent', source('accent'), behind, 3)
     for (const child of node.children ?? []) visit(child, back)
   }
   visit(root, null)
@@ -65,15 +69,17 @@ function recolor(source: Source, value: string): Action {
 /**
  * 앞쪽 색이나 뒤쪽 색 하나만 바꿔서 통과시키는 방법을 가까운 색부터 돌려준다.
  * 같은 규칙을 쓰는 다른 자리까지 모두 통과해야 하므로, 하나를 고치다 다른 곳을 망가뜨리지 않는다.
+ * 예시 화면 밖의 요소를 고칠 때는 roots에 함께 지켜야 할 화면을 모두 넘긴다.
  */
-export function fixesFor(design: Design, issue: Check): Fix[] {
+export function fixesFor(design: Design, issue: Check, roots: Node[] = [design.root]): Fix[] {
   return [issue.front, issue.back]
     .flatMap((source): Fix[] => {
-      const value = nearest(source.value, (hex) =>
-        audit(reduce(design, recolor(source, hex))).every(
-          (c) => passes(c) || !(sameSource(c.front, source) || sameSource(c.back, source)),
-        ),
-      )
+      const value = nearest(source.value, (hex) => {
+        const next = reduce(design, recolor(source, hex))
+        return roots
+          .flatMap((root) => audit({ ...next, root }))
+          .every((c) => passes(c) || !(sameSource(c.front, source) || sameSource(c.back, source)))
+      })
       return value ? [{ source, value, action: recolor(source, value) }] : []
     })
     .sort((a, b) => distance(a.source.value, a.value) - distance(b.source.value, b.value))
