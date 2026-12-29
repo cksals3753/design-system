@@ -52,8 +52,8 @@ const CASES: Record<string, (bench: Bench) => Promise<void>> = {
 for (const [name, change] of Object.entries(CASES))
   test(`내보낸 코드를 빌드하면 편집기와 똑같이 보인다: ${name}`, async ({ bench, page, browser }, info) => {
     test.setTimeout(60_000)
-    // 화면 전체가 한 번에 찍히게 넉넉히 잡는다.
-    await page.setViewportSize({ width: 1540, height: 2600 })
+    const viewport = { width: 1220, height: 2600 }
+    await page.setViewportSize(viewport)
     expect(await addEverything(bench)).toBeGreaterThanOrEqual(47)
     await change(bench)
 
@@ -77,15 +77,17 @@ for (const [name, change] of Object.entries(CASES))
 
     try {
       const still = '.spinner i, .skeleton { animation: none !important }'
-      await page.addStyleTag({ content: `${still} .canvas [data-id] { outline: none !important }` })
-      await page.mouse.move(0, 0)
-      const canvas = page.locator('.canvas .page')
-      const box = (await canvas.boundingBox())!
-      const editor = await page.screenshot({ clip: box })
+      // 같은 그림도 놓인 위치에 따라 가장자리가 달라져서, 편집기의 화면을 내보낸 화면과 같은 자리에 채운다.
+      await page.addStyleTag({
+        content: `${still}
+          .canvas { position: fixed; inset: 0; z-index: 9 }
+          .canvas [data-id] { outline: none !important }`,
+      })
+      const editor = await page.screenshot()
 
       const colorScheme = (await page.locator('.canvas').evaluate((e) => getComputedStyle(e).colorScheme)) as
         'light' | 'dark'
-      const out = await browser.newPage({ colorScheme, viewport: { width: box.width, height: box.height } })
+      const out = await browser.newPage({ colorScheme, viewport })
       const { port } = server.httpServer.address() as { port: number }
       await out.goto(`http://127.0.0.1:${port}`)
       await expect(out.locator('.page')).toBeVisible()
@@ -95,8 +97,11 @@ for (const [name, change] of Object.entries(CASES))
       const expected = info.snapshotPath(picture)
       await mkdir(path.dirname(expected), { recursive: true })
       await writeFile(expected, editor)
-      // 색이 한 단계만 달라도 잡는다. 글자 가장자리의 몇 픽셀은 그릴 때마다 다를 수 있다.
-      expect(await out.screenshot()).toMatchSnapshot(picture, { maxDiffPixels: 20, threshold: 0 })
+      const result = await out.screenshot()
+      // 눈에 띄는 차이는 한 픽셀도 없어야 한다.
+      expect(result).toMatchSnapshot(picture, { maxDiffPixels: 0, threshold: 0.1 })
+      // 색이 한 단계만 달라져도 넓게 바뀌므로 잡힌다. 가장자리를 그리는 방식의 작은 차이만 넘긴다.
+      expect(result).toMatchSnapshot(picture, { maxDiffPixels: 200, threshold: 0 })
       await out.close()
     } finally {
       await server.close()

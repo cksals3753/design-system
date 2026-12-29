@@ -13,7 +13,7 @@ export default defineConfig({
   // 한 번 더 해서 통과해도 '불안정'으로 표시되고, 실패한 과정은 기록으로 남는다.
   retries: ci ? 1 : 0,
   workers: ci ? undefined : 4,
-  reporter: ci ? [['list'], ['html', { open: 'never' }]] : 'list',
+  reporter: ci ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
     // 내 컴퓨터에서는 설치된 Chrome을, GitHub에서는 Playwright가 받은 Chromium을 쓴다.
