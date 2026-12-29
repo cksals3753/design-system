@@ -56,6 +56,24 @@ export function move(root: Node, id: string, to: Place): Node {
   return edit(without, to.parent, (list) => list.toSpliced(to.index, 0, node))
 }
 
+export function insert(root: Node, node: Node, to: Place): Node {
+  const parent = find(root, to.parent)
+  if (!parent || !accepts(parent.type, node.type)) return root
+  return edit(root, to.parent, (list) => list.toSpliced(to.index, 0, node))
+}
+
+/** 화면 자체는 지울 수 없다. */
+export function remove(root: Node, id: string): Node {
+  const from = placeOf(root, id)
+  return from ? edit(root, from.parent, (list) => list.filter((c) => c.id !== id)) : root
+}
+
+export function update(root: Node, id: string, change: Partial<Node>): Node {
+  const from = placeOf(root, id)
+  if (!from) return root
+  return edit(root, from.parent, (list) => list.map((c) => (c.id === id ? { ...c, ...change } : c)))
+}
+
 /** 요소가 들어갈 수 있는 모든 자리를 화면에서 읽는 순서로 나열한다. */
 export function placesFor(root: Node, id: string): Place[] {
   const node = find(root, id)

@@ -2,8 +2,8 @@ import { useMemo, useState, type Dispatch } from 'react'
 import { audit } from './audit'
 import { Element } from './Element'
 import { usage } from './exportCode'
-import { ColorField, Contrast } from './fields'
-import { onCard, SPECIMENS, type Setting, type SpecimenType } from './specimen'
+import { ColorField, ContentFields, Contrast } from './fields'
+import { onCard, SPECIMENS, type SpecimenType } from './specimen'
 import {
   affectedBy,
   COMPONENTS,
@@ -12,6 +12,7 @@ import {
   TOKENS,
   variablesOf,
   type Action,
+  type Content,
   type Design,
   type Node,
   type Slot,
@@ -86,21 +87,22 @@ function Stage({ node, tokens }: { node: Node; tokens: Tokens }) {
 export function BenchSettings({
   design,
   node,
-  setting,
-  onSetting,
+  onContent,
+  onAdd,
   dispatch,
   onFix,
 }: {
   design: Design
   node: Node
-  setting: Setting
-  onSetting: (next: Setting) => void
+  onContent: (content: Content) => void
+  /** 지금 모습 그대로 만드는 화면에 넣는다. */
+  onAdd: () => void
   dispatch: Dispatch<Action>
   onFix: (action: Action) => void
 }) {
   const [copied, setCopied] = useState<{ code: string; ok: boolean } | null>(null)
   const code = usage(node)
-  // 제안한 색은 이 요소와 예시 화면 양쪽에서 통과해야 한다.
+  // 제안한 색은 이 요소와 만드는 화면 양쪽에서 통과해야 한다.
   const roots = useMemo(() => [onCard(node), design.root], [node, design.root])
   const checks = useMemo(
     () => audit({ ...design, root: roots[0] }).filter((c) => c.id === node.id),
@@ -117,6 +119,9 @@ export function BenchSettings({
   return (
     <>
       <h1>{COMPONENTS[node.type].name}</h1>
+      <button type="button" className="box add" onClick={onAdd}>
+        내 화면에 넣기
+      </button>
       {(Object.entries(slotsOf(node.type)) as [Slot, TokenId][]).map(([slot, token]) => (
         <section key={slot} aria-label={SLOT_NAMES[slot]}>
           <h2>
@@ -130,43 +135,15 @@ export function BenchSettings({
             onChange={(value) => dispatch({ type: 'setToken', token, value })}
           />
           <p className="hint">
-            예시 화면에서 이 규칙을 쓰는 요소 {affectedBy(design.root, design.overrides, token).length}개도
-            함께 바뀌어요.
+            내 화면에서 이 규칙을 쓰는 요소 {affectedBy(design.root, design.overrides, token).length}개도 함께
+            바뀌어요.
           </p>
         </section>
       ))}
       {checks.map((c) => (
         <Contrast key={c.kind} design={design} roots={roots} check={c} onAim={() => {}} onFix={onFix} />
       ))}
-      <section className="settings" aria-label="내용">
-        <h2>내용</h2>
-        <label>
-          글자
-          <input
-            type="text"
-            value={setting.text}
-            onChange={(e) => onSetting({ ...setting, text: e.target.value })}
-          />
-        </label>
-        {setting.options !== undefined && (
-          <label>
-            선택지 (한 줄에 하나)
-            <textarea
-              rows={4}
-              value={setting.options}
-              onChange={(e) => onSetting({ ...setting, options: e.target.value })}
-            />
-          </label>
-        )}
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={!!setting.disabled}
-            onChange={(e) => onSetting({ ...setting, disabled: e.target.checked })}
-          />
-          비활성
-        </label>
-      </section>
+      <ContentFields key={node.type} node={node} onChange={onContent} />
       <section aria-label="코드">
         <h2>
           코드

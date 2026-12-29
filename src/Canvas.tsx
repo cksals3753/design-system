@@ -30,7 +30,7 @@ export function Canvas({ design, selected, affected, issues, onSelect, onMove }:
     <main
       className="canvas"
       style={variablesOf(design.tokens)}
-      aria-label="예시 화면"
+      aria-label="만드는 화면"
       onPointerDown={(e) => {
         // 아래에서 기본 동작을 막으면 입력칸의 포커스가 남으므로 직접 풀어 준다.
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -38,7 +38,11 @@ export function Canvas({ design, selected, affected, issues, onSelect, onMove }:
       }}
       // 끄는 동안 글자가 선택되지 않게 한다.
       onMouseDown={(e) => e.preventDefault()}
-      onClick={(e) => pick(e.target)}
+      onClick={(e) => {
+        // 체크박스나 라디오가 눌리지 않고 고르기만 되게 한다.
+        e.preventDefault()
+        pick(e.target)
+      }}
       onFocus={(e) => pick(e.target)}
     >
       <Element

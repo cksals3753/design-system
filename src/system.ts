@@ -1,4 +1,4 @@
-import { move, type Place } from './tree'
+import { find, insert, move, remove, update, type Place } from './tree'
 
 /** 디자인 시스템의 규칙. 화면과 무관한 순수 데이터와 계산만 둔다. */
 
@@ -67,6 +67,9 @@ export interface Node {
   children?: Node[]
 }
 
+/** 요소마다 고칠 수 있는 내용 */
+export type Content = Pick<Node, 'text' | 'options' | 'disabled'>
+
 /** 규칙을 벗어나 요소 하나에만 직접 입힌 색 */
 export type Overrides = Record<string, Partial<Record<Slot, string>>>
 
@@ -81,6 +84,9 @@ export type Action =
   | { type: 'setOverride'; id: string; slot: Slot; value: string }
   | { type: 'clearOverride'; id: string; slot: Slot }
   | { type: 'move'; id: string; to: Place }
+  | { type: 'add'; node: Node; to: Place }
+  | { type: 'remove'; id: string }
+  | { type: 'edit'; id: string; content: Content }
   | { type: 'reset'; to: Design }
 
 export const createDesign = (root: Node): Design => ({
@@ -108,6 +114,20 @@ export function reduce(design: Design, action: Action): Design {
     }
     case 'reset':
       return action.to
+    case 'add': {
+      const root = insert(design.root, action.node, action.to)
+      return root === design.root ? design : { ...design, root }
+    }
+    case 'edit':
+      return { ...design, root: update(design.root, action.id, action.content) }
+    case 'remove': {
+      const node = find(design.root, action.id)
+      const root = remove(design.root, action.id)
+      if (!node || root === design.root) return design
+      const overrides = { ...design.overrides }
+      for (const { id } of flatten(node)) delete overrides[id]
+      return { ...design, root, overrides }
+    }
     case 'move': {
       const root = move(design.root, action.id, action.to)
       return root === design.root ? design : { ...design, root }

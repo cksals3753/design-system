@@ -33,6 +33,9 @@ const FIELDS = new Set<Node['type']>(['input', 'textarea', 'select'])
 
 export const passes = (c: Check) => c.ratio >= c.need
 
+/** 쓸 수 없는 요소는 WCAG 기준에서 빠지므로 검사하지 않는다. */
+const checked = (node: Node) => !node.disabled
+
 /** 화면의 모든 글자와, 배경만으로는 어디인지 알 수 없는 입력창 테두리, 골랐는지 알려 주는 색을 검사한다. */
 export function audit({ root, tokens, overrides }: Design): Check[] {
   const checks: Check[] = []
@@ -44,7 +47,7 @@ export function audit({ root, tokens, overrides }: Design): Check[] {
       return { id: node.id, slot, token: own ? null : token, value: own ?? tokens[token] }
     }
     const check = (kind: Check['kind'], front: Source | null, back: Source | null, need: number) => {
-      if (front && back)
+      if (front && back && checked(node))
         checks.push({ id: node.id, kind, front, back, need, ratio: contrast(front.value, back.value) })
     }
     const back = source('background') ?? behind

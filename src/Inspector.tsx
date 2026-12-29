@@ -1,6 +1,6 @@
 import type { Dispatch } from 'react'
 import type { Check } from './audit'
-import { ColorField, Contrast } from './fields'
+import { ColorField, ContentFields, Contrast } from './fields'
 import {
   affectedBy,
   COMPONENTS,
@@ -29,6 +29,7 @@ interface Props {
   onAim: (token: TokenId | null) => void
   dispatch: Dispatch<Action>
   onFix: (action: Action) => void
+  onRemove: () => void
 }
 
 export function Inspector({
@@ -42,6 +43,7 @@ export function Inspector({
   onAim,
   dispatch,
   onFix,
+  onRemove,
 }: Props) {
   const { root } = design
   const path = pathTo(root, selected)
@@ -50,16 +52,29 @@ export function Inspector({
   return (
     <>
       <Summary issues={issues} selected={selected} onSelect={onSelect} />
-      <nav aria-label="요소 위치">
-        {path.slice(0, -1).map((n) => (
-          <button key={n.id} type="button" onClick={() => onSelect(n.id)}>
-            {COMPONENTS[n.type].name}
+      <div className="where">
+        <nav aria-label="요소 위치">
+          {path.slice(0, -1).map((n) => (
+            <button key={n.id} type="button" onClick={() => onSelect(n.id)}>
+              {COMPONENTS[n.type].name}
+            </button>
+          ))}
+        </nav>
+        {node !== root && (
+          <button type="button" title="지우기 (Delete)" onClick={onRemove}>
+            지우기
           </button>
-        ))}
-      </nav>
+        )}
+      </div>
       <h1>{COMPONENTS[node.type].name}</h1>
 
       {node !== root && <Order design={design} id={node.id} dispatch={dispatch} />}
+
+      <ContentFields
+        key={node.id}
+        node={node}
+        onChange={(content) => dispatch({ type: 'edit', id: node.id, content })}
+      />
 
       {slots.length === 0 ? (
         <p className="hint">배치만 맡는 요소라 색 규칙이 없어요.</p>

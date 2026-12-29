@@ -8,7 +8,7 @@ interface Props {
   affected?: ReadonlySet<string>
   /** 대비가 부족한 요소 */
   issues?: ReadonlySet<string>
-  /** 직접 입력해 볼 수 있게 한다. 예시 화면에서는 눌러서 고르기만 한다. */
+  /** 직접 입력해 볼 수 있게 한다. 만드는 화면에서는 눌러서 고르기만 한다. */
   live?: boolean
 }
 
@@ -40,11 +40,13 @@ export const Element = memo(function Element(all: Props) {
       return <textarea {...props} disabled={disabled} readOnly={!live} placeholder={text} aria-label={text} />
     case 'select':
       return (
-        <select {...props} disabled={disabled} aria-label={text}>
-          {options.map((o) => (
-            <option key={o}>{o}</option>
-          ))}
-        </select>
+        <div {...props}>
+          <select disabled={disabled} aria-label={text}>
+            {options.map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </select>
+        </div>
       )
     case 'radio':
       return (

@@ -5,20 +5,24 @@ import { Canvas } from './Canvas'
 import { commit, redo, start, undo, type History } from './history'
 import { ExportDialog } from './ExportDialog'
 import { Inspector, type Scope } from './Inspector'
+import { Palette } from './Palette'
 import { Panel } from './Panel'
 import { sample } from './sample'
-import { SPECIMENS, toNode, type Setting, type SpecimenType } from './specimen'
+import { PALETTE, place, SPECIMENS, toNode, type SpecimenType } from './specimen'
 import { load } from './storage'
 import {
   affectedBy,
   COMPONENTS,
   createDesign,
+  pathTo,
   reduce,
   type Action,
+  type ComponentType,
+  type Content,
   type Design,
   type TokenId,
 } from './system'
-import { find, neighbor, type Place } from './tree'
+import { find, neighbor, placeOf, type Place } from './tree'
 import { useAutosave } from './useAutosave'
 
 const initial = createDesign(sample)
@@ -29,6 +33,7 @@ type Edit =
 function groupKey(a: Action): string | undefined {
   if (a.type === 'setToken') return `token:${a.token}`
   if (a.type === 'setOverride') return `own:${a.id}:${a.slot}`
+  if (a.type === 'edit' && !('disabled' in a.content)) return `edit:${a.id}:${Object.keys(a.content).join()}`
 }
 
 function editor(h: History<Design>, e: Edit): History<Design> {
@@ -41,14 +46,16 @@ export function App() {
   const [history, send] = useReducer(editor, null, () => start(load() ?? initial))
   const design = history.present
   const { overrides, root } = design
-  const [selected, setSelected] = useState('booking-submit')
+  const [wanted, setSelected] = useState('booking-submit')
+  // 실행 취소나 비우기로 고른 요소가 사라지면 화면을 고른 것으로 본다.
+  const selected = find(root, wanted) ? wanted : root.id
   const [scope, setScope] = useState<Scope>('token')
   const [exporting, setExporting] = useState(false)
   const saved = useAutosave(design)
   const [open, setOpen] = useState(true)
   const [bench, setBench] = useState(false)
   const [picked, setPicked] = useState<SpecimenType>('primaryButton')
-  const [settings, setSettings] = useState<Record<SpecimenType, Setting>>(SPECIMENS)
+  const [settings, setSettings] = useState<Record<SpecimenType, Content>>(SPECIMENS)
   const specimen = useMemo(() => toNode(picked, settings[picked]), [picked, settings])
   const [aim, setAim] = useState<TokenId | null>(null)
 
@@ -69,6 +76,25 @@ export function App() {
   )
   const move = useCallback((id: string, to: Place) => dispatch({ type: 'move', id, to }), [dispatch])
 
+  const reveal = () =>
+    requestAnimationFrame(() =>
+      document.querySelector('.canvas [data-selected]')?.scrollIntoView({ block: 'nearest' }),
+    )
+  const add = (type: ComponentType, content: Content) => {
+    const { node, to, id } = place(root, pathTo(root, selected), type, content)
+    apply({ type: 'add', node, to })
+    select(id)
+    setBench(false)
+    reveal()
+  }
+  const removeSelected = useCallback(() => {
+    const from = placeOf(root, selected)
+    if (!from) return
+    const siblings = find(root, from.parent)!.children!
+    select((siblings[from.index + 1] ?? siblings[from.index - 1])?.id ?? from.parent)
+    apply({ type: 'remove', id: selected })
+  }, [root, selected, select, apply])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (exporting) return
@@ -80,8 +106,15 @@ export function App() {
       }
       // 글자를 고치는 중에는 글자 되돌리기를 브라우저에 맡긴다.
       const typing =
-        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLTextAreaElement && !e.target.readOnly) ||
         (e.target instanceof HTMLInputElement && e.target.type === 'text' && !e.target.readOnly)
+      // 패널의 버튼이나 범위를 고르다가 실수로 지우지 않게, 화면을 다루고 있을 때만 받는다.
+      const onScreen = e.target === document.body || !!(e.target as Element).closest?.('.canvas')
+      if (!bench && onScreen && (e.key === 'Delete' || e.key === 'Backspace')) {
+        e.preventDefault()
+        removeSelected()
+        return
+      }
       if (typing || !(e.metaKey || e.ctrlKey) || e.altKey) return
       const key = e.key.toLowerCase()
       if (key !== 'z' && !(key === 'y' && e.ctrlKey)) return
@@ -90,14 +123,12 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [root, selected, move, exporting, bench])
+  }, [root, selected, move, removeSelected, exporting, bench])
 
   const toggle = () => {
     setOpen(!open)
-    // 패널을 펴면 예시 화면이 줄어드니, 고른 요소가 가려지지 않게 한다.
-    requestAnimationFrame(() =>
-      document.querySelector('.canvas [data-selected]')?.scrollIntoView({ block: 'nearest' }),
-    )
+    // 패널을 펴면 화면이 줄어드니, 고른 요소가 가려지지 않게 한다.
+    reveal()
   }
 
   return (
@@ -105,23 +136,38 @@ export function App() {
       <div className="workspace">
         <nav className="modes" aria-label="보기">
           <button type="button" aria-pressed={!bench} onClick={() => setBench(false)}>
-            예시 화면
+            화면 만들기
           </button>
           <button type="button" aria-pressed={bench} onClick={() => setBench(true)}>
             요소 하나씩
           </button>
+          {!bench && (
+            <button
+              type="button"
+              className="clear"
+              disabled={!root.children?.length}
+              onClick={() =>
+                apply({ type: 'reset', to: { ...design, root: { ...root, children: [] }, overrides: {} } })
+              }
+            >
+              빈 화면으로
+            </button>
+          )}
         </nav>
         {bench ? (
           <Bench node={specimen} tokens={design.tokens} onPick={setPicked} />
         ) : (
-          <Canvas
-            design={design}
-            selected={selected}
-            affected={affected}
-            issues={issues}
-            onSelect={select}
-            onMove={move}
-          />
+          <div className="builder">
+            <Palette onAdd={(type) => add(type, PALETTE[type])} />
+            <Canvas
+              design={design}
+              selected={selected}
+              affected={affected}
+              issues={issues}
+              onSelect={select}
+              onMove={move}
+            />
+          </div>
         )}
       </div>
       <Panel
@@ -139,8 +185,8 @@ export function App() {
           <BenchSettings
             design={design}
             node={specimen}
-            setting={settings[picked]}
-            onSetting={(next) => setSettings({ ...settings, [picked]: next })}
+            onContent={(next) => setSettings({ ...settings, [picked]: { ...settings[picked], ...next } })}
+            onAdd={() => add(picked, settings[picked])}
             dispatch={dispatch}
             onFix={apply}
           />
@@ -156,6 +202,7 @@ export function App() {
             onAim={setAim}
             dispatch={dispatch}
             onFix={apply}
+            onRemove={removeSelected}
           />
         )}
       </Panel>

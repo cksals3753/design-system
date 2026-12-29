@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { fixesFor, passes, type Check, type Source } from './audit'
+import { isSpecimen, parseOptions } from './specimen'
 import {
   affectedBy,
   parseHex,
   SLOT_NAMES,
   TOKENS,
   type Action,
+  type Content,
   type Design,
   type Node,
   type TokenId,
@@ -30,7 +32,7 @@ export function Contrast({
   onFix,
 }: {
   design: Design
-  /** 고친 뒤에도 통과해야 하는 화면. 없으면 예시 화면만 본다. */
+  /** 고친 뒤에도 통과해야 하는 화면. 없으면 만드는 화면만 본다. */
   roots?: Node[]
   check: Check
   onAim: (token: TokenId | null) => void
@@ -123,5 +125,49 @@ export function ColorField({
         }}
       />
     </div>
+  )
+}
+
+/** 글자, 선택지, 비활성 상태. 담기만 하는 요소는 고칠 내용이 없다. */
+export function ContentFields({ node, onChange }: { node: Node; onChange: (content: Content) => void }) {
+  if (node.text === undefined) return null
+  return (
+    <section className="settings" aria-label="내용">
+      <h2>내용</h2>
+      <label>
+        글자
+        <input type="text" value={node.text} onChange={(e) => onChange({ text: e.target.value })} />
+      </label>
+      {node.options && <OptionsField value={node.options} onChange={(options) => onChange({ options })} />}
+      {isSpecimen(node.type) && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!node.disabled}
+            onChange={(e) => onChange({ disabled: e.target.checked || undefined })}
+          />
+          비활성
+        </label>
+      )}
+    </section>
+  )
+}
+
+function OptionsField({ value, onChange }: { value: string[]; onChange: (options: string[]) => void }) {
+  // 줄을 바꾸는 중의 빈 줄은 선택지가 아니지만 입력칸에는 남아 있어야 한다.
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <label>
+      선택지 (한 줄에 하나)
+      <textarea
+        rows={4}
+        value={draft ?? value.join('\n')}
+        onChange={(e) => {
+          setDraft(e.target.value)
+          onChange(parseOptions(e.target.value))
+        }}
+        onBlur={() => setDraft(null)}
+      />
+    </label>
   )
 }

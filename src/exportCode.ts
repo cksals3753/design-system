@@ -104,13 +104,15 @@ interface SelectProps extends ComponentProps<'select'> {
   options: string[]
 }
 
-export function Select({ options, className = '', ...props }: SelectProps) {
+export function Select({ options, className = '', style, ...props }: SelectProps) {
   return (
-    <select {...props} className={\`select \${className}\`}>
-      {options.map((option) => (
-        <option key={option}>{option}</option>
-      ))}
-    </select>
+    <div className={\`select \${className}\`} style={style}>
+      <select {...props}>
+        {options.map((option) => (
+          <option key={option}>{option}</option>
+        ))}
+      </select>
+    </div>
   )
 }
 
