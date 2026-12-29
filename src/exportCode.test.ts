@@ -8,9 +8,12 @@ const design = createDesign(sample)
 const files = (d: Design) => exportCode(d, '/* 편집기용 */\n.card { gap: 12px; }', '').map((f) => f.code)
 
 test('바꾼 규칙은 CSS 변수 한 곳에만 나타난다', () => {
-  const [css, , screen] = files(reduce(design, { type: 'setToken', token: 'primary', value: '#123456' }))
+  const [css, , screen] = files(
+    reduce(design, { type: 'setToken', mode: 'light', token: 'primary', value: '#123456' }),
+  )
   expect(css.match(/#123456/g)).toHaveLength(1)
-  expect(css).toContain('--color-primary: #123456;')
+  expect(css).toContain('--color-primary: light-dark(#123456, #5cc4b4);')
+  expect(css).toContain('color-scheme: light dark;')
   expect(css).toContain('color: var(--color-on-primary);')
   expect(css).toContain('.card { gap: 12px; }')
   expect(css).not.toContain('편집기용')
@@ -18,10 +21,18 @@ test('바꾼 규칙은 CSS 변수 한 곳에만 나타난다', () => {
 })
 
 test('직접 입힌 색은 그 요소에만 style로 붙는다', () => {
-  const action = { type: 'setOverride', id: 'booking-submit', slot: 'border', value: '#aa0000' } as const
+  const action = {
+    type: 'setOverride',
+    mode: 'light',
+    id: 'booking-submit',
+    slot: 'border',
+    value: '#aa0000',
+  } as const
   const [css, , screen] = files(reduce(design, action))
   expect(css).not.toContain('#aa0000')
-  expect(screen).toContain(`<Button style={{ borderColor: '#aa0000' }}>예약하기</Button>`)
+  expect(screen).toContain(
+    `<Button style={{ borderColor: 'light-dark(#aa0000, var(--color-primary))' }}>예약하기</Button>`,
+  )
 })
 
 test('옮긴 순서가 반영되고, 쓰는 컴포넌트만 가져온다', () => {
@@ -58,7 +69,9 @@ test('컴포넌트 파일에는 편집기가 쓰는 코드가 그대로 들어�
   }
   const screen = files({ ...design, root, overrides: { s: { accent: '#aa0000' } } } as Design)[2]
   expect(screen).toContain("import type { CSSProperties } from 'react'")
-  expect(screen).toContain("<Switch style={{ '--accent': '#aa0000' } as CSSProperties}>알림</Switch>")
+  expect(screen).toContain(
+    "<Switch style={{ '--accent': 'light-dark(#aa0000, var(--color-primary))' } as CSSProperties}>알림</Switch>",
+  )
 })
 
 test('크기 규칙은 변수로, 이 요소에만 정한 크기는 안에 든 요소로 새지 않게 적는다', () => {
@@ -69,4 +82,11 @@ test('크기 규칙은 변수로, 이 요소에만 정한 크기는 안에 든 �
   expect(css).toContain('--radius: 20px;')
   expect(screen).toContain('<Card style={{ gap: 4 }}>')
   expect(screen).toContain("<Button style={{ '--radius': '0px' } as CSSProperties}>예약하기</Button>")
+})
+
+test('어두운 모드에만 입힌 색도 붙고, 두 모드가 같은 색이면 한 번만 적는다', () => {
+  const own = { type: 'setOverride', id: 'booking-submit', slot: 'border', value: '#aa0000' } as const
+  const dark = reduce(design, { ...own, mode: 'dark' })
+  expect(files(dark)[2]).toContain("borderColor: 'light-dark(var(--color-primary), #aa0000)'")
+  expect(files(reduce(dark, { ...own, mode: 'light' }))[2]).toContain("{ borderColor: '#aa0000' }")
 })

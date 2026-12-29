@@ -6,6 +6,7 @@ import {
   SIZES,
   sizesOf,
   slotsOf,
+  type Colors,
   type Design,
   type Node,
   type Overrides,
@@ -13,7 +14,6 @@ import {
   type SizeId,
   type Slot,
   type TokenId,
-  type Tokens,
 } from './system'
 import { cleanLines } from './catalog'
 import { accepts } from './tree'
@@ -50,6 +50,24 @@ function readNode(v: unknown, parent?: Node): Node | null {
   return node
 }
 
+/** 한 모드의 색. 어두운 모드가 없던 때 저장한 내용이면 처음 색을 쓴다. */
+function readColors(saved: Record<string, unknown>, base: Colors, nodes: Node[]): Colors {
+  const tokens = { ...base.tokens }
+  if (isRecord(saved.tokens))
+    for (const id of Object.keys(tokens) as TokenId[]) tokens[id] = color(saved.tokens[id]) ?? tokens[id]
+  const overrides: Overrides = {}
+  if (isRecord(saved.overrides))
+    for (const node of nodes) {
+      const own = saved.overrides[node.id]
+      if (!isRecord(own)) continue
+      for (const slot of Object.keys(slotsOf(node.type)) as Slot[]) {
+        const value = color(own[slot])
+        if (value) overrides[node.id] = { ...overrides[node.id], [slot]: value }
+      }
+    }
+  return { tokens, overrides }
+}
+
 export const serialize = (design: Design) => JSON.stringify({ version: VERSION, design })
 
 /**
@@ -71,24 +89,10 @@ export function parse(text: string): Design | null {
   if (new Set(nodes.map((n) => n.id)).size !== nodes.length) return null
 
   const base = createDesign(root)
-  const tokens: Tokens = { ...base.tokens }
-  if (isRecord(saved.tokens))
-    for (const id of Object.keys(tokens) as TokenId[]) tokens[id] = color(saved.tokens[id]) ?? tokens[id]
-
   const sizes = { ...base.sizes }
   if (isRecord(saved.sizes))
     for (const id of Object.keys(sizes) as SizeId[]) sizes[id] = size(id, saved.sizes[id]) ?? sizes[id]
 
-  const overrides: Overrides = {}
-  if (isRecord(saved.overrides))
-    for (const node of nodes) {
-      const own = saved.overrides[node.id]
-      if (!isRecord(own)) continue
-      for (const slot of Object.keys(slotsOf(node.type)) as Slot[]) {
-        const value = color(own[slot])
-        if (value) overrides[node.id] = { ...overrides[node.id], [slot]: value }
-      }
-    }
   const ownSizes: OwnSizes = {}
   if (isRecord(saved.ownSizes))
     for (const node of nodes) {
@@ -99,7 +103,13 @@ export function parse(text: string): Design | null {
         if (value !== undefined) ownSizes[node.id] = { ...ownSizes[node.id], [id]: value }
       }
     }
-  return { root, tokens, sizes, overrides, ownSizes }
+  return {
+    root,
+    ...readColors(saved, base, nodes),
+    sizes,
+    ownSizes,
+    dark: readColors(isRecord(saved.dark) ? saved.dark : {}, base.dark, nodes),
+  }
 }
 
 export function load(): Design | null {

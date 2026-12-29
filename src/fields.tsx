@@ -4,13 +4,16 @@ import { CATALOG } from './catalog'
 import { parseOptions } from './specimen'
 import {
   affectedBy,
+  MODES,
   parseHex,
   SIZES,
   SLOT_NAMES,
   TOKENS,
+  viewOf,
   type Action,
   type Content,
   type Design,
+  type Mode,
   type Node,
   type RuleId,
   type SizeId,
@@ -59,7 +62,7 @@ export function Contrast({
         <p className="hint">한 가지 색만 바꿔서는 모든 곳이 통과하지 못해요. 두 색을 함께 바꿔 보세요.</p>
       )}
       {fixes.map(({ source, value, action }) => {
-        const count = source.token ? affectedBy(design, source.token).length : 1
+        const count = source.token ? affectedBy(viewOf(design, check.mode), source.token).length : 1
         return (
           <button
             key={source.slot + source.id}
@@ -84,6 +87,15 @@ export function Contrast({
         )
       })}
     </section>
+  )
+}
+
+/** 보고 있지 않은 모드의 문제를 알리고, 누르면 그 모드로 간다. */
+export function OtherMode({ mode, count, onGo }: { mode: Mode; count: number; onGo: () => void }) {
+  return (
+    <button type="button" className="box other-mode" onClick={onGo}>
+      {MODES[mode]}에서 대비 부족 {count}곳 보기
+    </button>
   )
 }
 

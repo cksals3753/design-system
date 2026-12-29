@@ -3,6 +3,7 @@ import { CATALOG, toProps } from './catalog'
 import * as kit from './kit'
 import {
   cssVar,
+  ownColor,
   ownSizeStyle,
   SLOT_PROPERTY,
   slotsOf,
@@ -16,7 +17,9 @@ import {
 
 interface Props {
   node: Node
+  /** 요소 하나에만 입힌 색 */
   overrides?: Overrides
+  darkOverrides?: Overrides
   ownSizes?: OwnSizes
   selected?: string
   affected?: ReadonlySet<string>
@@ -28,10 +31,11 @@ interface Props {
 
 /** 내보내는 컴포넌트(kit.tsx)로 그대로 그린다. 그래서 편집기와 내보낸 코드가 달라지지 않는다. */
 export const Element = memo(function Element(all: Props) {
-  const { node, overrides, ownSizes, selected, affected, issues, live } = all
+  const { node, overrides, darkOverrides, ownSizes, selected, affected, issues, live } = all
   const style: Record<string, string | number> = {}
   for (const [slot, token] of Object.entries(slotsOf(node.type)) as [Slot, TokenId][])
-    style[SLOT_PROPERTY[slot].react] = overrides?.[node.id]?.[slot] ?? `var(${cssVar(token)})`
+    style[SLOT_PROPERTY[slot].react] =
+      ownColor(overrides, darkOverrides, node, slot) ?? `var(${cssVar(token)})`
   for (const [size, value] of Object.entries(ownSizes?.[node.id] ?? {}) as [SizeId, number][]) {
     const [name, own] = ownSizeStyle(node.type, size, value)
     style[name] = own

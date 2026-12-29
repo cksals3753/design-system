@@ -2,18 +2,23 @@ import { find, insert, move, remove, update, type Place } from './tree'
 
 /** 디자인 시스템의 규칙. 화면과 무관한 순수 데이터와 계산만 둔다. */
 
+export type Mode = 'light' | 'dark'
+export const MODES: Record<Mode, string> = { light: '밝은 모드', dark: '어두운 모드' }
+export const otherMode = (mode: Mode): Mode => (mode === 'light' ? 'dark' : 'light')
+
+/** value는 밝은 모드, dark는 어두운 모드의 처음 색 */
 export const TOKENS = {
-  primary: { name: '주요 색', value: '#0b6b61' },
-  onPrimary: { name: '주요 색 위 글자', value: '#ffffff' },
-  canvas: { name: '화면 배경', value: '#e9eeec' },
-  surface: { name: '카드 배경', value: '#ffffff' },
-  text: { name: '본문 글자', value: '#1b2624' },
-  muted: { name: '보조 글자', value: '#5a6865' },
-  border: { name: '카드 테두리', value: '#b9c5c1' },
-  field: { name: '입력창 테두리', value: '#788682' },
-  success: { name: '성공 색', value: '#1d6b3a' },
-  warning: { name: '주의 색', value: '#855600' },
-  danger: { name: '위험 색', value: '#b3261e' },
+  primary: { name: '주요 색', value: '#0b6b61', dark: '#5cc4b4' },
+  onPrimary: { name: '주요 색 위 글자', value: '#ffffff', dark: '#06231f' },
+  canvas: { name: '화면 배경', value: '#e9eeec', dark: '#101614' },
+  surface: { name: '카드 배경', value: '#ffffff', dark: '#1a2220' },
+  text: { name: '본문 글자', value: '#1b2624', dark: '#e6edeb' },
+  muted: { name: '보조 글자', value: '#5a6865', dark: '#a3b1ad' },
+  border: { name: '카드 테두리', value: '#b9c5c1', dark: '#3a4643' },
+  field: { name: '입력창 테두리', value: '#788682', dark: '#7d8b87' },
+  success: { name: '성공 색', value: '#1d6b3a', dark: '#6fcf8e' },
+  warning: { name: '주의 색', value: '#855600', dark: '#e0b04a' },
+  danger: { name: '위험 색', value: '#b3261e', dark: '#ff8f85' },
 } as const
 
 export type TokenId = keyof typeof TOKENS
@@ -154,18 +159,34 @@ export type Overrides = Record<string, Partial<Record<Slot, string>>>
 /** 규칙을 벗어나 요소 하나에만 정한 크기 */
 export type OwnSizes = Record<string, Partial<Sizes>>
 
-export interface Design {
-  root: Node
+/** 한 모드의 색 */
+export interface Colors {
   tokens: Tokens
-  sizes: Sizes
   overrides: Overrides
+}
+
+/** 바깥의 tokens와 overrides는 밝은 모드의 색이다. 크기와 내용은 두 모드가 함께 쓴다. */
+export interface Design extends Colors {
+  root: Node
+  sizes: Sizes
   ownSizes: OwnSizes
+  dark: Colors
+}
+
+/** 한 모드에서 본 디자인. 색을 읽는 함수는 이것만 받아서 어느 모드인지 빠뜨릴 수 없다. */
+export interface View extends Omit<Design, 'dark'> {
+  mode: Mode
+}
+
+export function viewOf(design: Design, mode: Mode): View {
+  const { dark, ...light } = design
+  return mode === 'dark' ? { ...light, ...dark, mode } : { ...light, mode }
 }
 
 export type Action =
-  | { type: 'setToken'; token: TokenId; value: string }
-  | { type: 'setOverride'; id: string; slot: Slot; value: string }
-  | { type: 'clearOverride'; id: string; slot: Slot }
+  | { type: 'setToken'; mode: Mode; token: TokenId; value: string }
+  | { type: 'setOverride'; mode: Mode; id: string; slot: Slot; value: string }
+  | { type: 'clearOverride'; mode: Mode; id: string; slot: Slot }
   | { type: 'setSize'; size: SizeId; value: number }
   | { type: 'setOwnSize'; id: string; size: SizeId; value: number }
   | { type: 'clearOwnSize'; id: string; size: SizeId }
@@ -181,7 +202,25 @@ export const createDesign = (root: Node): Design => ({
   sizes: Object.fromEntries(Object.entries(SIZES).map(([id, s]) => [id, s.value])) as Sizes,
   overrides: {},
   ownSizes: {},
+  dark: {
+    tokens: Object.fromEntries(Object.entries(TOKENS).map(([id, t]) => [id, t.dark])) as Tokens,
+    overrides: {},
+  },
 })
+
+/** 한 모드의 색만 바꾼다. */
+function recolor(design: Design, mode: Mode, change: (colors: Colors) => Partial<Colors>): Design {
+  return mode === 'dark'
+    ? { ...design, dark: { ...design.dark, ...change(design.dark) } }
+    : { ...design, ...change(design) }
+}
+
+/** 색이 한 모드에서만 달라졌으면 그 모드. 실행 취소한 색을 보여 주는 데 쓴다. */
+export function changedMode(a: Design, b: Design): Mode | null {
+  const light = a.tokens !== b.tokens || a.overrides !== b.overrides
+  const dark = a.dark !== b.dark
+  return light === dark ? null : light ? 'light' : 'dark'
+}
 
 /** 요소 하나에만 정한 값을 지운다. 남은 것이 없으면 그 요소의 자리도 없앤다. */
 function without<T extends object>(all: Record<string, T>, id: string, key: keyof T): Record<string, T> {
@@ -195,15 +234,19 @@ function without<T extends object>(all: Record<string, T>, id: string, key: keyo
 export function reduce(design: Design, action: Action): Design {
   switch (action.type) {
     case 'setToken':
-      if (design.tokens[action.token] === action.value) return design
-      return { ...design, tokens: { ...design.tokens, [action.token]: action.value } }
-    case 'setOverride': {
-      if (design.overrides[action.id]?.[action.slot] === action.value) return design
-      const own = { ...design.overrides[action.id], [action.slot]: action.value }
-      return { ...design, overrides: { ...design.overrides, [action.id]: own } }
-    }
+      if (viewOf(design, action.mode).tokens[action.token] === action.value) return design
+      return recolor(design, action.mode, ({ tokens }) => ({
+        tokens: { ...tokens, [action.token]: action.value },
+      }))
+    case 'setOverride':
+      if (viewOf(design, action.mode).overrides[action.id]?.[action.slot] === action.value) return design
+      return recolor(design, action.mode, ({ overrides }) => ({
+        overrides: { ...overrides, [action.id]: { ...overrides[action.id], [action.slot]: action.value } },
+      }))
     case 'clearOverride':
-      return { ...design, overrides: without(design.overrides, action.id, action.slot) }
+      return recolor(design, action.mode, ({ overrides }) => ({
+        overrides: without(overrides, action.id, action.slot),
+      }))
     case 'setSize':
       if (design.sizes[action.size] === action.value) return design
       return { ...design, sizes: { ...design.sizes, [action.size]: action.value } }
@@ -226,13 +269,16 @@ export function reduce(design: Design, action: Action): Design {
       const node = find(design.root, action.id)
       const root = remove(design.root, action.id)
       if (!node || root === design.root) return design
-      const overrides = { ...design.overrides }
-      const ownSizes = { ...design.ownSizes }
-      for (const { id } of flatten(node)) {
-        delete overrides[id]
-        delete ownSizes[id]
+      const gone = new Set(flatten(node).map((n) => n.id))
+      const rest = <T>(own: Record<string, T>) =>
+        Object.fromEntries(Object.entries(own).filter(([id]) => !gone.has(id)))
+      return {
+        ...design,
+        root,
+        overrides: rest(design.overrides),
+        ownSizes: rest(design.ownSizes),
+        dark: { ...design.dark, overrides: rest(design.dark.overrides) },
       }
-      return { ...design, root, overrides, ownSizes }
     }
     case 'move': {
       const root = move(design.root, action.id, action.to)
@@ -256,11 +302,32 @@ export function ownSizeStyle(type: ComponentType, size: SizeId, value: number): 
   return [sizeVar(size), `${value}px`]
 }
 
+/** 두 모드의 색을 한 값으로 적는다. 어느 쪽을 쓸지는 브라우저가 color-scheme을 보고 고른다. */
+const lightDark = (light: string, dark: string) => (light === dark ? light : `light-dark(${light}, ${dark})`)
+
+/** 두 모드의 색을 담은 규칙의 값 */
+export const tokenValue = ({ tokens, dark }: Pick<Design, 'tokens' | 'dark'>, token: TokenId) =>
+  lightDark(tokens[token], dark.tokens[token])
+
+/** 요소 하나에만 입힌 색. 한 모드에만 입혔으면 다른 모드는 규칙을 따른다. */
+export function ownColor(
+  overrides: Overrides | undefined,
+  darkOverrides: Overrides | undefined,
+  { id, type }: Node,
+  slot: Slot,
+): string | null {
+  const light = overrides?.[id]?.[slot]
+  const night = darkOverrides?.[id]?.[slot]
+  if (!light && !night) return null
+  const rule = `var(${cssVar(slotsOf(type)[slot]!)})`
+  return lightDark(light ?? rule, night ?? rule)
+}
+
 /** 규칙을 CSS 변수로 내려보낼 때 쓰는 style */
-export const variablesOf = ({ tokens, sizes }: Pick<Design, 'tokens' | 'sizes'>) =>
+export const variablesOf = (design: Pick<Design, 'tokens' | 'dark' | 'sizes'>) =>
   Object.fromEntries([
-    ...Object.entries(tokens).map(([id, value]) => [cssVar(id as TokenId), value]),
-    ...Object.entries(sizes).map(([id, value]) => [sizeVar(id as SizeId), `${value}px`]),
+    ...(Object.keys(TOKENS) as TokenId[]).map((id) => [cssVar(id), tokenValue(design, id)]),
+    ...Object.entries(design.sizes).map(([id, value]) => [sizeVar(id as SizeId), `${value}px`]),
   ]) as Record<string, string>
 
 export const slotsOf = (type: ComponentType): Partial<Record<Slot, TokenId>> => COMPONENTS[type].slots
@@ -281,7 +348,7 @@ export function pathTo(root: Node, id: string): Node[] {
 
 /** 이 규칙을 바꾸면 실제로 모습이 바뀌는 요소. 따로 정한 부분은 빠진다. */
 export function affectedBy(
-  { root, overrides, ownSizes }: Pick<Design, 'root' | 'overrides' | 'ownSizes'>,
+  { root, overrides, ownSizes }: Pick<View, 'mode' | 'root' | 'overrides' | 'ownSizes'>,
   rule: RuleId,
 ): string[] {
   return flatten(root)

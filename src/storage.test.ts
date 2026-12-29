@@ -11,8 +11,8 @@ const change = (edit: (d: Design & Record<string, unknown>) => void) => {
 }
 
 test('저장한 디자인을 그대로 되살린다', () => {
-  let d = reduce(design, { type: 'setToken', token: 'primary', value: '#123456' })
-  d = reduce(d, { type: 'setOverride', id: 'pickup-body', slot: 'color', value: '#222222' })
+  let d = reduce(design, { type: 'setToken', mode: 'light', token: 'primary', value: '#123456' })
+  d = reduce(d, { type: 'setOverride', mode: 'light', id: 'pickup-body', slot: 'color', value: '#222222' })
   d = reduce(d, { type: 'move', id: 'booking-name', to: { parent: 'pickup', index: 0 } })
   expect(parse(serialize(d))).toEqual(d)
 })
@@ -57,4 +57,12 @@ test('크기도 되살리고, 규칙에 없거나 범위를 벗어난 값은 버
     s.ownSizes = { booking: { padding: -5, titleSize: 20 } }
   })!
   expect(bad).toEqual(design)
+})
+
+test('어두운 모드의 색도 되살리고, 없던 때 저장한 내용에는 처음 색을 넣는다', () => {
+  let d = reduce(design, { type: 'setToken', mode: 'dark', token: 'primary', value: '#abcdef' })
+  d = reduce(d, { type: 'setOverride', mode: 'dark', id: 'pickup-body', slot: 'color', value: '#eeeeee' })
+  expect(parse(serialize(d))).toEqual(d)
+  expect(change((s) => delete (s as Partial<Design>).dark)).toEqual(design)
+  expect(change((s) => (s.dark.tokens.primary = 'url(evil)'))).toEqual(design)
 })

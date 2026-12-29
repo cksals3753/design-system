@@ -1,27 +1,32 @@
 import { useMemo, useState, type Dispatch } from 'react'
-import { audit } from './audit'
+import { audit, passes } from './audit'
 import { CATALOG } from './catalog'
 import { Element } from './Element'
 import { usage } from './exportCode'
-import { ColorField, ContentFields, Contrast, SizeField } from './fields'
+import { ColorField, ContentFields, Contrast, OtherMode, SizeField } from './fields'
 import { Palette } from './Palette'
 import { onCard, SPECIMENS, type SpecimenType } from './specimen'
 import {
   affectedBy,
   COMPONENTS,
+  MODES,
+  otherMode,
   SIZES,
   sizesOf,
   SLOT_NAMES,
   slotsOf,
   TOKENS,
   variablesOf,
+  viewOf,
   type Action,
   type Content,
   type Design,
+  type Mode,
   type Node,
   type RuleId,
   type Slot,
   type TokenId,
+  type View,
 } from './system'
 
 const TYPES = Object.keys(SPECIMENS) as SpecimenType[]
@@ -30,17 +35,24 @@ const TYPES = Object.keys(SPECIMENS) as SpecimenType[]
 export function Bench({
   node,
   design,
+  mode,
   onPick,
 }: {
   node: Node
   design: Design
+  mode: Mode
   onPick: (type: SpecimenType) => void
 }) {
   return (
     <main className="bench" aria-label="요소 하나씩 써보기">
       <Palette types={TYPES} label="써볼 요소" current={node.type as SpecimenType} onPick={onPick} />
       {/* 요소나 선택지가 바뀌면 이전에 고른 값을 버린다. */}
-      <Stage key={JSON.stringify([node.type, node.options, node.value])} node={node} design={design} />
+      <Stage
+        key={JSON.stringify([node.type, node.options, node.value])}
+        node={node}
+        design={design}
+        mode={mode}
+      />
     </main>
   )
 }
@@ -55,7 +67,7 @@ function describe(input: HTMLInputElement): string | null {
   return `지금 값: ${input.value}`
 }
 
-function Stage({ node, design }: { node: Node; design: Design }) {
+function Stage({ node, design, mode }: { node: Node; design: Design; mode: Mode }) {
   const { group } = CATALOG[node.type]
   const [clicks, setClicks] = useState(0)
   const [value, setValue] = useState<string | null>(null)
@@ -64,7 +76,10 @@ function Stage({ node, design }: { node: Node; design: Design }) {
   const result = group === '버튼' && clicks ? `${clicks}번 눌렀어요.` : value
   return (
     <>
-      <div className="page" style={{ ...variablesOf(design), background: 'var(--color-surface)' }}>
+      <div
+        className="page"
+        style={{ ...variablesOf(design), colorScheme: mode, background: 'var(--color-surface)' }}
+      >
         <div
           className="specimen"
           onClick={(e) => {
@@ -89,6 +104,8 @@ function Stage({ node, design }: { node: Node; design: Design }) {
 /** 써 보는 요소의 내용과, 그 요소가 따르는 색 규칙을 바꾼다. */
 export function BenchSettings({
   design,
+  mode,
+  onMode,
   node,
   onContent,
   onAdd,
@@ -96,6 +113,8 @@ export function BenchSettings({
   onFix,
 }: {
   design: Design
+  mode: Mode
+  onMode: (mode: Mode) => void
   node: Node
   onContent: (content: Content) => void
   /** 지금 모습 그대로 만드는 화면에 넣는다. */
@@ -107,10 +126,15 @@ export function BenchSettings({
   const code = usage(node)
   // 제안한 색은 이 요소와 만드는 화면 양쪽에서 통과해야 한다.
   const roots = useMemo(() => [onCard(node), design.root], [node, design.root])
-  const checks = useMemo(
-    () => audit({ ...design, root: roots[0] }).filter((c) => c.id === node.id),
-    [design, roots, node.id],
+  const view = viewOf(design, mode)
+  const [checks, others] = useMemo(
+    () =>
+      [mode, otherMode(mode)].map((m) =>
+        audit({ ...viewOf(design, m), root: roots[0] }).filter((c) => c.id === node.id),
+      ),
+    [design, mode, roots, node.id],
   )
+  const failing = others.filter((c) => !passes(c)).length
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code)
@@ -125,6 +149,9 @@ export function BenchSettings({
       <button type="button" className="box add" onClick={onAdd}>
         내 화면에 넣기
       </button>
+      {failing > 0 && (
+        <OtherMode mode={otherMode(mode)} count={failing} onGo={() => onMode(otherMode(mode))} />
+      )}
       {(Object.entries(slotsOf(node.type)) as [Slot, TokenId][]).map(([slot, token]) => (
         <section key={slot} aria-label={SLOT_NAMES[slot]}>
           <h2>
@@ -132,13 +159,13 @@ export function BenchSettings({
             <span>{TOKENS[token].name}</span>
           </h2>
           <ColorField
-            key={`${node.type}-${slot}`}
+            key={`${node.type}-${slot}-${mode}`}
             label={SLOT_NAMES[slot]}
-            value={design.tokens[token]}
-            onChange={(value) => dispatch({ type: 'setToken', token, value })}
+            value={view.tokens[token]}
+            onChange={(value) => dispatch({ type: 'setToken', mode, token, value })}
           />
           <p className="hint">
-            <Reach design={design} rule={token} />
+            <Reach view={view} rule={token} where={`${MODES[mode]}의 `} />
           </p>
         </section>
       ))}
@@ -158,7 +185,7 @@ export function BenchSettings({
             onChange={(value) => dispatch({ type: 'setSize', size, value })}
           />
           <p className="hint">
-            <Reach design={design} rule={size} />
+            <Reach view={view} rule={size} />
           </p>
         </section>
       ))}
@@ -179,9 +206,9 @@ export function BenchSettings({
   )
 }
 
-function Reach({ design, rule }: { design: Design; rule: RuleId }) {
-  const count = affectedBy(design, rule).length
+function Reach({ view, rule, where = '' }: { view: View; rule: RuleId; where?: string }) {
+  const count = affectedBy(view, rule).length
   return count
-    ? `내 화면에서 이 규칙을 쓰는 요소 ${count}개도 함께 바뀌어요.`
+    ? `${where}내 화면에서 이 규칙을 쓰는 요소 ${count}개도 함께 바뀌어요.`
     : '내 화면에는 이 규칙을 쓰는 요소가 아직 없어요.'
 }

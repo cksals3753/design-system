@@ -3,11 +3,14 @@ import {
   COMPONENTS,
   cssVar,
   flatten,
+  ownColor,
   ownSizeStyle,
   SIZES,
   sizeVar,
   SLOT_PROPERTY,
+  slotsOf,
   TOKENS,
+  tokenValue,
   type Design,
   type Node,
   type SizeId,
@@ -20,12 +23,12 @@ export interface CodeFile {
   code: string
 }
 
-function css({ tokens, sizes }: Design, shape: string): string {
+function css(design: Design, shape: string): string {
   const variables = (Object.keys(TOKENS) as TokenId[]).map(
-    (id) => `  ${cssVar(id)}: ${tokens[id]}; /* ${TOKENS[id].name} */`,
+    (id) => `  ${cssVar(id)}: ${tokenValue(design, id)}; /* ${TOKENS[id].name} */`,
   )
   const lengths = (Object.keys(SIZES) as SizeId[]).map(
-    (id) => `  ${sizeVar(id)}: ${sizes[id]}px; /* ${SIZES[id].name} */`,
+    (id) => `  ${sizeVar(id)}: ${design.sizes[id]}px; /* ${SIZES[id].name} */`,
   )
   const colors = Object.entries(COMPONENTS).flatMap(([type, { slots }]) => {
     const lines = Object.entries(slots).map(
@@ -35,8 +38,14 @@ function css({ tokens, sizes }: Design, shape: string): string {
   })
   // 첫 줄은 편집기 코드를 읽는 사람을 위한 주석이라 뺀다.
   const body = shape.replace(/^\/\*[\s\S]*?\*\/\s*/, '').trim()
-  return `/* 색과 크기 규칙. 여기만 바꾸면 전체가 바뀐다. */
+  return `/*
+ * 색과 크기 규칙. 여기만 바꾸면 전체가 바뀐다.
+ * light-dark()의 앞은 밝은 모드, 뒤는 어두운 모드의 색이고 기기 설정을 따른다.
+ * 한 모드만 쓰려면 color-scheme을 light나 dark로 바꾼다.
+ */
 :root {
+  color-scheme: light dark;
+
 ${variables.join('\n')}
 
 ${lengths.join('\n')}
@@ -72,15 +81,17 @@ const jsxProp = (name: string, value: unknown) => {
 const list = (value: unknown): string =>
   Array.isArray(value) ? `[${value.map(list).join(', ')}]` : JSON.stringify(value)
 
-type Own = Pick<Design, 'overrides' | 'ownSizes'>
+type Own = Pick<Design, 'overrides' | 'ownSizes'> & { dark: Pick<Design, 'overrides'> }
 
 /** 이 요소에만 정한 색과 크기 */
-const ownStyle = ({ id, type }: Node, { overrides, ownSizes }: Own): [string, string | number][] => [
-  ...Object.entries(overrides[id] ?? {}).map(([slot, value]): [string, string] => [
-    SLOT_PROPERTY[slot as Slot].react,
-    value,
-  ]),
-  ...Object.entries(ownSizes[id] ?? {}).map(([size, value]) => ownSizeStyle(type, size as SizeId, value)),
+const ownStyle = (node: Node, { overrides, dark, ownSizes }: Own): [string, string | number][] => [
+  ...(Object.keys(slotsOf(node.type)) as Slot[]).flatMap((slot): [string, string][] => {
+    const value = ownColor(overrides, dark.overrides, node, slot)
+    return value ? [[SLOT_PROPERTY[slot].react, value]] : []
+  }),
+  ...Object.entries(ownSizes[node.id] ?? {}).map(([size, value]) =>
+    ownSizeStyle(node.type, size as SizeId, value),
+  ),
 ]
 /** CSS 변수는 React의 style 타입에 없어서 알려 줘야 한다. */
 const needsCast = (style: [string, unknown][]) => style.some(([name]) => name.startsWith('--'))
@@ -107,7 +118,7 @@ function write(node: Node, design: Own, indent: string): string {
 }
 
 /** 요소 하나를 쓰는 코드 */
-export const usage = (node: Node) => write(node, { overrides: {}, ownSizes: {} }, '')
+export const usage = (node: Node) => write(node, { overrides: {}, ownSizes: {}, dark: { overrides: {} } }, '')
 
 function screen(design: Design): string {
   const nodes = flatten(design.root)

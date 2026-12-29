@@ -37,7 +37,10 @@ export function ExportDialog({ design, onClose }: { design: Design; onClose: () 
   return (
     <dialog ref={dialog} className="export" aria-labelledby="export-title" onClose={onClose}>
       <h1 id="export-title">코드 내보내기</h1>
-      <p>파일 세 개를 React 프로젝트의 같은 폴더에 넣으면 이 화면이 그대로 나와요.</p>
+      <p>
+        파일 세 개를 React 프로젝트의 같은 폴더에 넣으면 이 화면이 그대로 나와요. 밝은 모드와 어두운 모드는
+        기기 설정을 따라가요.
+      </p>
       <div className="files" role="group" aria-label="파일">
         {files.map((f, i) => (
           <button

@@ -4,13 +4,15 @@ import { exportCode, usage } from './exportCode'
 import { sample } from './sample'
 import { onCard, PALETTE, parseOptions, place, SPECIMENS, toNode, type SpecimenType } from './specimen'
 import { parse, serialize } from './storage'
-import { createDesign, flatten, pathTo, reduce, type Design, type Node } from './system'
+import { createDesign, flatten, pathTo, reduce, viewOf, type Design, type Mode, type Node } from './system'
 import { find, placeOf } from './tree'
 
 const design = createDesign(sample)
 const types = Object.keys(SPECIMENS) as SpecimenType[]
-const checksOf = (d: typeof design, type: SpecimenType) =>
-  audit({ ...d, root: onCard(toNode(type, SPECIMENS[type])) }).filter((c) => c.id === `specimen-${type}`)
+const checksOf = (d: typeof design, type: SpecimenType, mode: Mode = 'light') =>
+  audit({ ...viewOf(d, mode), root: onCard(toNode(type, SPECIMENS[type])) }).filter(
+    (c) => c.id === `specimen-${type}`,
+  )
 
 test('처음 규칙에서는 모든 요소가 대비 기준을 통과한다', () => {
   for (const type of types) {
@@ -18,19 +20,20 @@ test('처음 규칙에서는 모든 요소가 대비 기준을 통과한다', ()
     // 글자가 없는 구분선과 로딩 자리만 검사할 것이 없다.
     expect(checks.length > 0, type).toBe(type !== 'divider' && type !== 'skeleton')
     expect(checks.every(passes), type).toBe(true)
+    expect(checksOf(design, type, 'dark').every(passes), `${type} dark`).toBe(true)
   }
   expect(checksOf(design, 'radio').map((c) => c.kind)).toEqual(['text', 'accent'])
   expect(checksOf(design, 'select').map((c) => c.kind)).toEqual(['text', 'edge'])
 })
 
 test('제안한 색은 써 보는 요소와 예시 화면 모두에서 통과한다', () => {
-  const pale = reduce(design, { type: 'setToken', token: 'primary', value: '#ffd400' })
+  const pale = reduce(design, { type: 'setToken', mode: 'light', token: 'primary', value: '#ffd400' })
   const accent = checksOf(pale, 'radio').find((c) => c.kind === 'accent')!
   expect(passes(accent)).toBe(false)
   const roots = [onCard(toNode('radio', SPECIMENS.radio)), sample]
   const fix = fixesFor(pale, accent, roots).find((f) => f.source.token === 'primary')!
   const fixed = reduce(pale, fix.action)
-  expect(roots.flatMap((root) => audit({ ...fixed, root })).every(passes)).toBe(true)
+  expect(roots.flatMap((root) => audit({ ...viewOf(fixed, 'light'), root })).every(passes)).toBe(true)
 })
 
 test('빈 줄은 빼고, 고르는 요소의 선택지만 겹치지 않게 한다', () => {
@@ -83,7 +86,13 @@ test('빈 화면에서 시작해 모든 요소를 넣어도 id가 겹치지 않�
 })
 
 test('요소를 지우면 직접 입힌 색도 함께 없어지고, 화면은 지울 수 없다', () => {
-  const own = { type: 'setOverride', id: 'booking-submit', slot: 'color', value: '#111111' } as const
+  const own = {
+    type: 'setOverride',
+    mode: 'light',
+    id: 'booking-submit',
+    slot: 'color',
+    value: '#111111',
+  } as const
   const next = reduce(reduce(design, own), { type: 'remove', id: 'booking' })
   expect(find(next.root, 'booking-title')).toBeUndefined()
   expect(next.overrides).toEqual({})

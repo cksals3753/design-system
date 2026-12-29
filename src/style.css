@@ -50,8 +50,30 @@ textarea {
   color: #1c1d22;
   font-weight: 600;
 }
-.modes .clear {
+.modes .dark-toggle {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  height: 32px;
   margin-left: auto;
+  padding: 0 10px;
+  border: 1px solid #c9ccd5;
+  border-radius: 8px;
+}
+.modes .dark-toggle[aria-pressed='true'] {
+  border-color: #1c1d22;
+  background: #1c1d22;
+  color: #fff;
+  font-weight: 400;
+}
+.dark-toggle svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.modes .clear {
   color: #5b32d6;
 }
 .modes .clear:disabled {
@@ -213,7 +235,7 @@ textarea {
   position: fixed;
   z-index: 2;
   border-radius: 2px;
-  background: #7a4dff;
+  background: light-dark(#7a4dff, #a98bff);
   pointer-events: none;
 }
 
@@ -246,16 +268,16 @@ textarea {
   outline-offset: 3px;
 }
 .canvas [data-id]:not([data-selected], [data-affected], [data-issue], :has([data-id]:hover)):hover {
-  outline: 1px solid #7a4dff;
+  outline: 1px solid light-dark(#7a4dff, #a98bff);
 }
 .canvas [data-issue] {
-  outline: 2px dotted #c4281c;
+  outline: 2px dotted light-dark(#c4281c, #ff7b6e);
 }
 .canvas [data-affected] {
-  outline: 2px dashed #7a4dff;
+  outline: 2px dashed light-dark(#7a4dff, #a98bff);
 }
 .canvas [data-id][data-selected] {
-  outline: 2px solid #7a4dff;
+  outline: 2px solid light-dark(#7a4dff, #a98bff);
 }
 .canvas .page {
   outline-offset: -4px;
@@ -275,16 +297,6 @@ textarea {
   display: flex;
   justify-content: space-between;
   font-size: 13px;
-}
-.inspector .add {
-  width: 100%;
-  margin-bottom: 4px;
-  border-color: #1c1d22;
-  background: #1c1d22;
-  color: #fff;
-}
-.inspector .add:hover {
-  background: #3a3c45;
 }
 .inspector nav {
   display: flex;
@@ -321,6 +333,24 @@ textarea {
   background: none;
   color: #9a9daa;
   cursor: default;
+}
+.inspector .add {
+  width: 100%;
+  margin-bottom: 4px;
+  border-color: #1c1d22;
+  background: #1c1d22;
+  color: #fff;
+}
+.inspector .add:hover {
+  background: #3a3c45;
+}
+/* 지금 보고 있지 않은 모드에 문제가 있을 때 */
+.inspector .other-mode {
+  width: 100%;
+  margin-bottom: 16px;
+  border-color: #c4281c;
+  color: #a81f15;
+  font-weight: 600;
 }
 .history {
   display: grid;
@@ -593,6 +623,15 @@ dialog.export pre {
   #root {
     grid-template-columns: none;
     grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .modes {
+    gap: 12px;
+  }
+  .modes .dark-toggle {
+    padding: 0 6px;
+  }
+  .dark-toggle span {
+    display: none;
   }
   .canvas [data-id] {
     scroll-margin: 12px;

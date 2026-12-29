@@ -1,10 +1,11 @@
 import { Element } from './Element'
-import { variablesOf, type Design } from './system'
+import { variablesOf, type Design, type Mode } from './system'
 import type { Place } from './tree'
 import { useDrag } from './useDrag'
 
 interface Props {
   design: Design
+  mode: Mode
   selected: string
   affected: ReadonlySet<string>
   /** 대비가 부족한 요소 */
@@ -15,9 +16,9 @@ interface Props {
 
 /**
  * 규칙은 CSS 변수로 한 번만 내려보내고 컴포넌트는 변수 이름만 안다.
- * 그래서 규칙을 바꿔도 컴포넌트는 다시 렌더링되지 않고 브라우저가 모습만 바꾼다.
+ * 그래서 규칙이나 모드를 바꿔도 컴포넌트는 다시 렌더링되지 않고 브라우저가 모습만 바꾼다.
  */
-export function Canvas({ design, selected, affected, issues, onSelect, onMove }: Props) {
+export function Canvas({ design, mode, selected, affected, issues, onSelect, onMove }: Props) {
   const drag = useDrag(design.root, (id, to) => {
     onSelect(id)
     onMove(id, to)
@@ -29,7 +30,7 @@ export function Canvas({ design, selected, affected, issues, onSelect, onMove }:
   return (
     <main
       className="canvas"
-      style={variablesOf(design)}
+      style={{ ...variablesOf(design), colorScheme: mode }}
       aria-label="만드는 화면"
       onPointerDown={(e) => {
         // 아래에서 기본 동작을 막으면 입력칸의 포커스가 남으므로 직접 풀어 준다.
@@ -49,6 +50,7 @@ export function Canvas({ design, selected, affected, issues, onSelect, onMove }:
       <Element
         node={design.root}
         overrides={design.overrides}
+        darkOverrides={design.dark.overrides}
         ownSizes={design.ownSizes}
         selected={selected}
         affected={affected}
