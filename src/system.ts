@@ -19,6 +19,21 @@ export const TOKENS = {
 export type TokenId = keyof typeof TOKENS
 export type Tokens = Record<TokenId, string>
 
+/** 색처럼 여러 요소가 함께 따르는 크기. 단위는 px */
+export const SIZES = {
+  radius: { name: '기본 모서리', label: '모서리', value: 8, min: 0, max: 24 },
+  cardRadius: { name: '카드 모서리', label: '모서리', value: 12, min: 0, max: 32 },
+  gap: { name: '요소 간격', label: '간격', value: 12, min: 0, max: 32 },
+  padding: { name: '카드 여백', label: '안쪽 여백', value: 24, min: 8, max: 48 },
+  fontSize: { name: '기본 글자 크기', label: '글자 크기', value: 15, min: 12, max: 20 },
+  titleSize: { name: '제목 크기', label: '글자 크기', value: 21, min: 14, max: 40 },
+} as const
+
+export type SizeId = keyof typeof SIZES
+export type Sizes = Record<SizeId, number>
+/** 색이든 크기든 여러 요소가 함께 따르는 규칙 */
+export type RuleId = TokenId | SizeId
+
 export type Slot = 'background' | 'color' | 'border' | 'accent'
 export const SLOT_NAMES: Record<Slot, string> = {
   background: '배경',
@@ -99,6 +114,25 @@ export const COMPONENTS = {
 
 export type ComponentType = keyof typeof COMPONENTS
 
+const ROUND = new Set<ComponentType>([
+  ...(['primaryButton', 'secondaryButton', 'dangerButton', 'input', 'textarea', 'select'] as const),
+  ...(['segmented', 'number', 'date', 'search', 'password', 'file', 'code', 'image'] as const),
+  ...(['infoAlert', 'successAlert', 'warningAlert', 'dangerAlert', 'skeleton'] as const),
+  ...(['pagination', 'accordion', 'menu', 'tooltip', 'modal'] as const),
+])
+
+/** 이 컴포넌트가 따르는 크기 규칙 */
+export function sizesOf(type: ComponentType): SizeId[] {
+  if (type === 'page' || type === 'divider') return []
+  if (type === 'card') return ['cardRadius', 'gap', 'padding']
+  if (type === 'row') return ['gap']
+  if (type === 'title') return ['titleSize']
+  const sizes: SizeId[] = ROUND.has(type) ? ['radius'] : []
+  if (type === 'modal') sizes.push('cardRadius')
+  if (type !== 'skeleton') sizes.push('fontSize')
+  return sizes
+}
+
 export interface Node {
   id: string
   type: ComponentType
@@ -117,16 +151,24 @@ export type Content = Pick<Node, 'text' | 'options' | 'value' | 'disabled'>
 /** 규칙을 벗어나 요소 하나에만 직접 입힌 색 */
 export type Overrides = Record<string, Partial<Record<Slot, string>>>
 
+/** 규칙을 벗어나 요소 하나에만 정한 크기 */
+export type OwnSizes = Record<string, Partial<Sizes>>
+
 export interface Design {
   root: Node
   tokens: Tokens
+  sizes: Sizes
   overrides: Overrides
+  ownSizes: OwnSizes
 }
 
 export type Action =
   | { type: 'setToken'; token: TokenId; value: string }
   | { type: 'setOverride'; id: string; slot: Slot; value: string }
   | { type: 'clearOverride'; id: string; slot: Slot }
+  | { type: 'setSize'; size: SizeId; value: number }
+  | { type: 'setOwnSize'; id: string; size: SizeId; value: number }
+  | { type: 'clearOwnSize'; id: string; size: SizeId }
   | { type: 'move'; id: string; to: Place }
   | { type: 'add'; node: Node; to: Place }
   | { type: 'remove'; id: string }
@@ -136,8 +178,19 @@ export type Action =
 export const createDesign = (root: Node): Design => ({
   root,
   tokens: Object.fromEntries(Object.entries(TOKENS).map(([id, t]) => [id, t.value])) as Tokens,
+  sizes: Object.fromEntries(Object.entries(SIZES).map(([id, s]) => [id, s.value])) as Sizes,
   overrides: {},
+  ownSizes: {},
 })
+
+/** 요소 하나에만 정한 값을 지운다. 남은 것이 없으면 그 요소의 자리도 없앤다. */
+function without<T extends object>(all: Record<string, T>, id: string, key: keyof T): Record<string, T> {
+  const own = { ...all[id] }
+  delete own[key]
+  const next = { ...all, [id]: own }
+  if (!Object.keys(own).length) delete next[id]
+  return next
+}
 
 export function reduce(design: Design, action: Action): Design {
   switch (action.type) {
@@ -149,13 +202,18 @@ export function reduce(design: Design, action: Action): Design {
       const own = { ...design.overrides[action.id], [action.slot]: action.value }
       return { ...design, overrides: { ...design.overrides, [action.id]: own } }
     }
-    case 'clearOverride': {
-      const own = { ...design.overrides[action.id] }
-      delete own[action.slot]
-      const overrides = { ...design.overrides, [action.id]: own }
-      if (!Object.keys(own).length) delete overrides[action.id]
-      return { ...design, overrides }
+    case 'clearOverride':
+      return { ...design, overrides: without(design.overrides, action.id, action.slot) }
+    case 'setSize':
+      if (design.sizes[action.size] === action.value) return design
+      return { ...design, sizes: { ...design.sizes, [action.size]: action.value } }
+    case 'setOwnSize': {
+      if (design.ownSizes[action.id]?.[action.size] === action.value) return design
+      const own = { ...design.ownSizes[action.id], [action.size]: action.value }
+      return { ...design, ownSizes: { ...design.ownSizes, [action.id]: own } }
     }
+    case 'clearOwnSize':
+      return { ...design, ownSizes: without(design.ownSizes, action.id, action.size) }
     case 'reset':
       return action.to
     case 'add': {
@@ -169,8 +227,12 @@ export function reduce(design: Design, action: Action): Design {
       const root = remove(design.root, action.id)
       if (!node || root === design.root) return design
       const overrides = { ...design.overrides }
-      for (const { id } of flatten(node)) delete overrides[id]
-      return { ...design, root, overrides }
+      const ownSizes = { ...design.ownSizes }
+      for (const { id } of flatten(node)) {
+        delete overrides[id]
+        delete ownSizes[id]
+      }
+      return { ...design, root, overrides, ownSizes }
     }
     case 'move': {
       const root = move(design.root, action.id, action.to)
@@ -180,11 +242,26 @@ export function reduce(design: Design, action: Action): Design {
 }
 
 /** onPrimary → --color-on-primary */
-export const cssVar = (token: TokenId) => `--color-${token.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`
+export const cssVar = (token: TokenId) => `--color-${kebab(token)}`
+/** cardRadius → --card-radius */
+export const sizeVar = (size: SizeId) => `--${kebab(size)}`
+const kebab = (id: string) => id.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+
+/**
+ * 크기를 요소 하나에만 정할 때 쓰는 React style.
+ * 담는 요소에 변수로 주면 안에 든 요소까지 바뀌므로 속성을 직접 준다.
+ */
+export function ownSizeStyle(type: ComponentType, size: SizeId, value: number): [string, string | number] {
+  if (type === 'card' || type === 'row') return [size === 'cardRadius' ? 'borderRadius' : size, value]
+  return [sizeVar(size), `${value}px`]
+}
 
 /** 규칙을 CSS 변수로 내려보낼 때 쓰는 style */
-export const variablesOf = (tokens: Tokens) =>
-  Object.fromEntries(Object.entries(tokens).map(([id, value]) => [cssVar(id as TokenId), value]))
+export const variablesOf = ({ tokens, sizes }: Pick<Design, 'tokens' | 'sizes'>) =>
+  Object.fromEntries([
+    ...Object.entries(tokens).map(([id, value]) => [cssVar(id as TokenId), value]),
+    ...Object.entries(sizes).map(([id, value]) => [sizeVar(id as SizeId), `${value}px`]),
+  ]) as Record<string, string>
 
 export const slotsOf = (type: ComponentType): Partial<Record<Slot, TokenId>> => COMPONENTS[type].slots
 
@@ -202,11 +279,16 @@ export function pathTo(root: Node, id: string): Node[] {
   return []
 }
 
-/** 이 규칙을 바꾸면 실제로 색이 바뀌는 요소. 따로 색을 입힌 부분은 빠진다. */
-export function affectedBy(root: Node, overrides: Overrides, token: TokenId): string[] {
+/** 이 규칙을 바꾸면 실제로 모습이 바뀌는 요소. 따로 정한 부분은 빠진다. */
+export function affectedBy(
+  { root, overrides, ownSizes }: Pick<Design, 'root' | 'overrides' | 'ownSizes'>,
+  rule: RuleId,
+): string[] {
   return flatten(root)
-    .filter((n) =>
-      Object.entries(slotsOf(n.type)).some(([slot, t]) => t === token && !overrides[n.id]?.[slot as Slot]),
+    .filter(
+      (n) =>
+        Object.entries(slotsOf(n.type)).some(([slot, t]) => t === rule && !overrides[n.id]?.[slot as Slot]) ||
+        sizesOf(n.type).some((size) => size === rule && ownSizes[n.id]?.[size] === undefined),
     )
     .map((n) => n.id)
 }

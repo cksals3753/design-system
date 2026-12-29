@@ -60,3 +60,13 @@ test('컴포넌트 파일에는 편집기가 쓰는 코드가 그대로 들어�
   expect(screen).toContain("import type { CSSProperties } from 'react'")
   expect(screen).toContain("<Switch style={{ '--accent': '#aa0000' } as CSSProperties}>알림</Switch>")
 })
+
+test('크기 규칙은 변수로, 이 요소에만 정한 크기는 안에 든 요소로 새지 않게 적는다', () => {
+  let d = reduce(design, { type: 'setSize', size: 'radius', value: 20 })
+  d = reduce(d, { type: 'setOwnSize', id: 'booking', size: 'gap', value: 4 })
+  d = reduce(d, { type: 'setOwnSize', id: 'booking-submit', size: 'radius', value: 0 })
+  const [css, , screen] = files(d)
+  expect(css).toContain('--radius: 20px;')
+  expect(screen).toContain('<Card style={{ gap: 4 }}>')
+  expect(screen).toContain("<Button style={{ '--radius': '0px' } as CSSProperties}>예약하기</Button>")
+})

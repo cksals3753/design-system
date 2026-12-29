@@ -3,10 +3,14 @@ import {
   createDesign,
   flatten,
   parseHex,
+  SIZES,
+  sizesOf,
   slotsOf,
   type Design,
   type Node,
   type Overrides,
+  type OwnSizes,
+  type SizeId,
   type Slot,
   type TokenId,
   type Tokens,
@@ -19,6 +23,9 @@ const VERSION = 1
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
+
+const size = (id: SizeId, v: unknown) =>
+  typeof v === 'number' && Number.isInteger(v) && v >= SIZES[id].min && v <= SIZES[id].max ? v : undefined
 
 const color = (v: unknown) => (typeof v === 'string' ? parseHex(v) : null)
 
@@ -47,7 +54,7 @@ export const serialize = (design: Design) => JSON.stringify({ version: VERSION, 
 
 /**
  * 저장된 내용은 예전 버전이거나 손상됐을 수 있어 그대로 믿지 않는다.
- * 구조가 깨졌으면 null, 빠진 규칙은 기본값으로 채우고 알 수 없는 색은 버린다.
+ * 구조가 깨졌으면 null, 빠진 규칙은 기본값으로 채우고 알 수 없는 색과 크기는 버린다.
  */
 export function parse(text: string): Design | null {
   let data: unknown
@@ -68,6 +75,10 @@ export function parse(text: string): Design | null {
   if (isRecord(saved.tokens))
     for (const id of Object.keys(tokens) as TokenId[]) tokens[id] = color(saved.tokens[id]) ?? tokens[id]
 
+  const sizes = { ...base.sizes }
+  if (isRecord(saved.sizes))
+    for (const id of Object.keys(sizes) as SizeId[]) sizes[id] = size(id, saved.sizes[id]) ?? sizes[id]
+
   const overrides: Overrides = {}
   if (isRecord(saved.overrides))
     for (const node of nodes) {
@@ -78,7 +89,17 @@ export function parse(text: string): Design | null {
         if (value) overrides[node.id] = { ...overrides[node.id], [slot]: value }
       }
     }
-  return { root, tokens, overrides }
+  const ownSizes: OwnSizes = {}
+  if (isRecord(saved.ownSizes))
+    for (const node of nodes) {
+      const own = saved.ownSizes[node.id]
+      if (!isRecord(own)) continue
+      for (const id of sizesOf(node.type)) {
+        const value = size(id, own[id])
+        if (value !== undefined) ownSizes[node.id] = { ...ownSizes[node.id], [id]: value }
+      }
+    }
+  return { root, tokens, sizes, overrides, ownSizes }
 }
 
 export function load(): Design | null {

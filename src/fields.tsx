@@ -5,13 +5,15 @@ import { parseOptions } from './specimen'
 import {
   affectedBy,
   parseHex,
+  SIZES,
   SLOT_NAMES,
   TOKENS,
   type Action,
   type Content,
   type Design,
   type Node,
-  type TokenId,
+  type RuleId,
+  type SizeId,
 } from './system'
 
 const KINDS: Record<Check['kind'], { title: string; problem: string }> = {
@@ -36,7 +38,7 @@ export function Contrast({
   /** 고친 뒤에도 통과해야 하는 화면. 없으면 만드는 화면만 본다. */
   roots?: Node[]
   check: Check
-  onAim: (token: TokenId | null) => void
+  onAim: (rule: RuleId | null) => void
   onFix: (action: Action) => void
 }) {
   const ok = passes(check)
@@ -57,7 +59,7 @@ export function Contrast({
         <p className="hint">한 가지 색만 바꿔서는 모든 곳이 통과하지 못해요. 두 색을 함께 바꿔 보세요.</p>
       )}
       {fixes.map(({ source, value, action }) => {
-        const count = source.token ? affectedBy(design.root, design.overrides, source.token).length : 1
+        const count = source.token ? affectedBy(design, source.token).length : 1
         return (
           <button
             key={source.slot + source.id}
@@ -125,6 +127,52 @@ export function ColorField({
           setDraft(null)
         }}
       />
+    </div>
+  )
+}
+
+/** 끌어서 대강 맞추고, 숫자로 정확히 정한다. */
+export function SizeField({
+  size,
+  value,
+  onChange,
+}: {
+  size: SizeId
+  value: number
+  onChange: (v: number) => void
+}) {
+  const { name, min, max } = SIZES[size]
+  const [draft, setDraft] = useState<string | null>(null)
+  const parse = (text: string) => {
+    const n = Number(text)
+    return text.trim() && Number.isInteger(n) && n >= min && n <= max ? n : null
+  }
+  return (
+    <div className="size">
+      <input
+        type="range"
+        aria-label={`${name} 조절`}
+        min={min}
+        max={max}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-label={`${name} 숫자, ${min}부터 ${max}까지`}
+        aria-invalid={draft !== null && parse(draft) === null}
+        value={draft ?? value}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => {
+          setDraft(e.target.value)
+          const n = parse(e.target.value)
+          if (n !== null) onChange(n)
+        }}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        onBlur={() => setDraft(null)}
+      />
+      <span aria-hidden="true">px</span>
     </div>
   )
 }

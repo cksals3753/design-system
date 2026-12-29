@@ -25,8 +25,8 @@ export interface Fix {
   action: Action
 }
 
-/** 굵은 18.66px 이상은 큰 글자라 기준이 낮다. style.css의 .title이 여기에 해당한다. */
-const LARGE = new Set<Node['type']>(['title'])
+/** 굵은 글자는 이 크기(14pt)부터 큰 글자로 보아 기준이 낮다. 굵고 커질 수 있는 글자는 제목뿐이다. */
+const LARGE = 18.66
 
 /** 테두리가 없으면 어디인지 알 수 없는 요소 */
 const FIELDS = new Set<Node['type']>([
@@ -50,7 +50,7 @@ export const passes = (c: Check) => c.ratio >= c.need
 const checked = (node: Node) => !node.disabled
 
 /** 화면의 모든 글자와, 배경만으로는 어디인지 알 수 없는 입력창 테두리, 골랐는지 알려 주는 색을 검사한다. */
-export function audit({ root, tokens, overrides }: Design): Check[] {
+export function audit({ root, tokens, sizes, overrides, ownSizes }: Design): Check[] {
   const checks: Check[] = []
   const visit = (node: Node, behind: Source | null) => {
     const source = (slot: Slot): Source | null => {
@@ -64,7 +64,8 @@ export function audit({ root, tokens, overrides }: Design): Check[] {
         checks.push({ id: node.id, kind, front, back, need, ratio: contrast(front.value, back.value) })
     }
     const back = source('background') ?? behind
-    check('text', source('color'), back, LARGE.has(node.type) ? 3 : 4.5)
+    const large = node.type === 'title' && (ownSizes[node.id]?.titleSize ?? sizes.titleSize) >= LARGE
+    check('text', source('color'), back, large ? 3 : 4.5)
     if (FIELDS.has(node.type)) check('edge', source('border'), behind, 3)
     check('accent', source('accent'), back, ACCENT_TEXT.has(node.type) ? 4.5 : 3)
     for (const child of node.children ?? []) visit(child, back)

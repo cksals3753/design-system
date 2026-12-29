@@ -15,7 +15,7 @@ interface Props {
 
 /**
  * 규칙은 CSS 변수로 한 번만 내려보내고 컴포넌트는 변수 이름만 안다.
- * 그래서 규칙을 바꿔도 컴포넌트는 다시 렌더링되지 않고 브라우저가 색만 바꾼다.
+ * 그래서 규칙을 바꿔도 컴포넌트는 다시 렌더링되지 않고 브라우저가 모습만 바꾼다.
  */
 export function Canvas({ design, selected, affected, issues, onSelect, onMove }: Props) {
   const drag = useDrag(design.root, (id, to) => {
@@ -29,7 +29,7 @@ export function Canvas({ design, selected, affected, issues, onSelect, onMove }:
   return (
     <main
       className="canvas"
-      style={variablesOf(design.tokens)}
+      style={variablesOf(design)}
       aria-label="만드는 화면"
       onPointerDown={(e) => {
         // 아래에서 기본 동작을 막으면 입력칸의 포커스가 남으므로 직접 풀어 준다.
@@ -49,6 +49,7 @@ export function Canvas({ design, selected, affected, issues, onSelect, onMove }:
       <Element
         node={design.root}
         overrides={design.overrides}
+        ownSizes={design.ownSizes}
         selected={selected}
         affected={affected}
         issues={issues}

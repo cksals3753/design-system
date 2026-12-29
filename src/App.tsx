@@ -20,7 +20,7 @@ import {
   type ComponentType,
   type Content,
   type Design,
-  type TokenId,
+  type RuleId,
 } from './system'
 import { find, neighbor, placeOf, type Place } from './tree'
 import { useAutosave } from './useAutosave'
@@ -34,6 +34,8 @@ type Edit =
 function groupKey(a: Action): string | undefined {
   if (a.type === 'setToken') return `token:${a.token}`
   if (a.type === 'setOverride') return `own:${a.id}:${a.slot}`
+  if (a.type === 'setSize') return `size:${a.size}`
+  if (a.type === 'setOwnSize') return `ownSize:${a.id}:${a.size}`
   if (a.type === 'edit' && !('disabled' in a.content)) return `edit:${a.id}:${Object.keys(a.content).join()}`
 }
 
@@ -46,7 +48,7 @@ function editor(h: History<Design>, e: Edit): History<Design> {
 export function App() {
   const [history, send] = useReducer(editor, null, () => start(load() ?? initial))
   const design = history.present
-  const { overrides, root } = design
+  const { overrides, ownSizes, root } = design
   const [wanted, setSelected] = useState('booking-submit')
   // 실행 취소나 비우기로 고른 요소가 사라지면 화면을 고른 것으로 본다.
   const selected = find(root, wanted) ? wanted : root.id
@@ -58,9 +60,12 @@ export function App() {
   const [picked, setPicked] = useState<SpecimenType>('primaryButton')
   const [settings, setSettings] = useState<Record<SpecimenType, Content>>(SPECIMENS)
   const specimen = useMemo(() => toNode(picked, settings[picked]), [picked, settings])
-  const [aim, setAim] = useState<TokenId | null>(null)
+  const [aim, setAim] = useState<RuleId | null>(null)
 
-  const affected = useMemo(() => new Set(aim ? affectedBy(root, overrides, aim) : []), [aim, root, overrides])
+  const affected = useMemo(
+    () => new Set(aim ? affectedBy({ root, overrides, ownSizes }, aim) : []),
+    [aim, root, overrides, ownSizes],
+  )
   const checks = useMemo(() => audit(design), [design])
   // 색을 고르며 끄는 동안에도 걸리는 요소가 그대로면 같은 Set을 써서 다시 렌더링하지 않는다.
   const failing = [...new Set(checks.filter((c) => !passes(c)).map((c) => c.id))].join('\n')
@@ -148,7 +153,10 @@ export function App() {
               className="clear"
               disabled={!root.children?.length}
               onClick={() =>
-                apply({ type: 'reset', to: { ...design, root: { ...root, children: [] }, overrides: {} } })
+                apply({
+                  type: 'reset',
+                  to: { ...design, root: { ...root, children: [] }, overrides: {}, ownSizes: {} },
+                })
               }
             >
               빈 화면으로
@@ -156,7 +164,7 @@ export function App() {
           )}
         </nav>
         {bench ? (
-          <Bench node={specimen} tokens={design.tokens} onPick={setPicked} />
+          <Bench node={specimen} design={design} onPick={setPicked} />
         ) : (
           <div className="builder">
             <Palette

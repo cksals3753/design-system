@@ -3,12 +3,14 @@ import { audit } from './audit'
 import { CATALOG } from './catalog'
 import { Element } from './Element'
 import { usage } from './exportCode'
-import { ColorField, ContentFields, Contrast } from './fields'
+import { ColorField, ContentFields, Contrast, SizeField } from './fields'
 import { Palette } from './Palette'
 import { onCard, SPECIMENS, type SpecimenType } from './specimen'
 import {
   affectedBy,
   COMPONENTS,
+  SIZES,
+  sizesOf,
   SLOT_NAMES,
   slotsOf,
   TOKENS,
@@ -17,9 +19,9 @@ import {
   type Content,
   type Design,
   type Node,
+  type RuleId,
   type Slot,
   type TokenId,
-  type Tokens,
 } from './system'
 
 const TYPES = Object.keys(SPECIMENS) as SpecimenType[]
@@ -27,18 +29,18 @@ const TYPES = Object.keys(SPECIMENS) as SpecimenType[]
 /** 요소 하나만 놓고 실제로 누르고 입력해 보는 화면 */
 export function Bench({
   node,
-  tokens,
+  design,
   onPick,
 }: {
   node: Node
-  tokens: Tokens
+  design: Design
   onPick: (type: SpecimenType) => void
 }) {
   return (
     <main className="bench" aria-label="요소 하나씩 써보기">
       <Palette types={TYPES} label="써볼 요소" current={node.type as SpecimenType} onPick={onPick} />
       {/* 요소나 선택지가 바뀌면 이전에 고른 값을 버린다. */}
-      <Stage key={JSON.stringify([node.type, node.options, node.value])} node={node} tokens={tokens} />
+      <Stage key={JSON.stringify([node.type, node.options, node.value])} node={node} design={design} />
     </main>
   )
 }
@@ -53,7 +55,7 @@ function describe(input: HTMLInputElement): string | null {
   return `지금 값: ${input.value}`
 }
 
-function Stage({ node, tokens }: { node: Node; tokens: Tokens }) {
+function Stage({ node, design }: { node: Node; design: Design }) {
   const { group } = CATALOG[node.type]
   const [clicks, setClicks] = useState(0)
   const [value, setValue] = useState<string | null>(null)
@@ -62,7 +64,7 @@ function Stage({ node, tokens }: { node: Node; tokens: Tokens }) {
   const result = group === '버튼' && clicks ? `${clicks}번 눌렀어요.` : value
   return (
     <>
-      <div className="page" style={{ ...variablesOf(tokens), background: 'var(--color-surface)' }}>
+      <div className="page" style={{ ...variablesOf(design), background: 'var(--color-surface)' }}>
         <div
           className="specimen"
           onClick={(e) => {
@@ -136,12 +138,29 @@ export function BenchSettings({
             onChange={(value) => dispatch({ type: 'setToken', token, value })}
           />
           <p className="hint">
-            <Reach design={design} token={token} />
+            <Reach design={design} rule={token} />
           </p>
         </section>
       ))}
       {checks.map((c) => (
         <Contrast key={c.kind} design={design} roots={roots} check={c} onAim={() => {}} onFix={onFix} />
+      ))}
+      {sizesOf(node.type).map((size) => (
+        <section key={size} aria-label={SIZES[size].name}>
+          <h2>
+            {SIZES[size].label}
+            <span>{SIZES[size].name}</span>
+          </h2>
+          <SizeField
+            key={`${node.type}-${size}`}
+            size={size}
+            value={design.sizes[size]}
+            onChange={(value) => dispatch({ type: 'setSize', size, value })}
+          />
+          <p className="hint">
+            <Reach design={design} rule={size} />
+          </p>
+        </section>
       ))}
       <ContentFields key={node.type} node={node} onChange={onContent} />
       <section aria-label="코드">
@@ -160,8 +179,8 @@ export function BenchSettings({
   )
 }
 
-function Reach({ design, token }: { design: Design; token: TokenId }) {
-  const count = affectedBy(design.root, design.overrides, token).length
+function Reach({ design, rule }: { design: Design; rule: RuleId }) {
+  const count = affectedBy(design, rule).length
   return count
     ? `내 화면에서 이 규칙을 쓰는 요소 ${count}개도 함께 바뀌어요.`
     : '내 화면에는 이 규칙을 쓰는 요소가 아직 없어요.'

@@ -58,3 +58,12 @@ test('조건을 만족하는 가장 가까운 색을 찾고, 없으면 null', ()
   expect(distance('#8a8a8a', found)).toBeLessThan(distance('#8a8a8a', '#000000'))
   expect(nearest('#8a8a8a', () => false)).toBeNull()
 })
+
+test('제목이 작아지면 일반 글자 기준으로 검사한다', () => {
+  const need = (d: Design) => checkOf(d, 'booking-title').need
+  expect(need(design)).toBe(3)
+  expect(need(reduce(design, { type: 'setSize', size: 'titleSize', value: 18 }))).toBe(4.5)
+  const own = { type: 'setOwnSize', id: 'booking-title', size: 'titleSize', value: 14 } as const
+  expect(need(reduce(design, own))).toBe(4.5)
+  expect(checkOf(reduce(design, own), 'pickup-title').need).toBe(3)
+})

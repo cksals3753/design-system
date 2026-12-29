@@ -41,3 +41,20 @@ test('빠진 규칙은 기본값으로 채우고 색이 아닌 값은 버린다'
   expect(d.tokens).toEqual(design.tokens)
   expect(d.overrides).toEqual({ 'booking-submit': { background: '#aabbcc' } })
 })
+
+test('크기도 되살리고, 규칙에 없거나 범위를 벗어난 값은 버린다', () => {
+  let d = reduce(design, { type: 'setSize', size: 'radius', value: 0 })
+  d = reduce(d, { type: 'setOwnSize', id: 'booking', size: 'padding', value: 40 })
+  expect(parse(serialize(d))).toEqual(d)
+  // 크기 규칙이 없던 때 저장한 내용
+  const old = change((s) => {
+    delete (s as Partial<Design>).sizes
+    delete (s as Partial<Design>).ownSizes
+  })
+  expect(old).toEqual(design)
+  const bad = change((s) => {
+    s.sizes = { ...s.sizes, gap: 9999, radius: 'url(x)' as never }
+    s.ownSizes = { booking: { padding: -5, titleSize: 20 } }
+  })!
+  expect(bad).toEqual(design)
+})

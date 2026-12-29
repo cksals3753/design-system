@@ -3,11 +3,14 @@ import {
   COMPONENTS,
   cssVar,
   flatten,
-  TOKENS,
+  ownSizeStyle,
+  SIZES,
+  sizeVar,
   SLOT_PROPERTY,
+  TOKENS,
   type Design,
   type Node,
-  type Overrides,
+  type SizeId,
   type Slot,
   type TokenId,
 } from './system'
@@ -17,9 +20,12 @@ export interface CodeFile {
   code: string
 }
 
-function css({ tokens }: Design, shape: string): string {
+function css({ tokens, sizes }: Design, shape: string): string {
   const variables = (Object.keys(TOKENS) as TokenId[]).map(
     (id) => `  ${cssVar(id)}: ${tokens[id]}; /* ${TOKENS[id].name} */`,
+  )
+  const lengths = (Object.keys(SIZES) as SizeId[]).map(
+    (id) => `  ${sizeVar(id)}: ${sizes[id]}px; /* ${SIZES[id].name} */`,
   )
   const colors = Object.entries(COMPONENTS).flatMap(([type, { slots }]) => {
     const lines = Object.entries(slots).map(
@@ -29,9 +35,11 @@ function css({ tokens }: Design, shape: string): string {
   })
   // 첫 줄은 편집기 코드를 읽는 사람을 위한 주석이라 뺀다.
   const body = shape.replace(/^\/\*[\s\S]*?\*\/\s*/, '').trim()
-  return `/* 색 규칙. 여기만 바꾸면 전체가 바뀐다. */
+  return `/* 색과 크기 규칙. 여기만 바꾸면 전체가 바뀐다. */
 :root {
 ${variables.join('\n')}
+
+${lengths.join('\n')}
 }
 
 /* 모양 */
@@ -64,16 +72,29 @@ const jsxProp = (name: string, value: unknown) => {
 const list = (value: unknown): string =>
   Array.isArray(value) ? `[${value.map(list).join(', ')}]` : JSON.stringify(value)
 
-function write(node: Node, overrides: Overrides, indent: string): string {
+type Own = Pick<Design, 'overrides' | 'ownSizes'>
+
+/** 이 요소에만 정한 색과 크기 */
+const ownStyle = ({ id, type }: Node, { overrides, ownSizes }: Own): [string, string | number][] => [
+  ...Object.entries(overrides[id] ?? {}).map(([slot, value]): [string, string] => [
+    SLOT_PROPERTY[slot as Slot].react,
+    value,
+  ]),
+  ...Object.entries(ownSizes[id] ?? {}).map(([size, value]) => ownSizeStyle(type, size as SizeId, value)),
+]
+/** CSS 변수는 React의 style 타입에 없어서 알려 줘야 한다. */
+const needsCast = (style: [string, unknown][]) => style.some(([name]) => name.startsWith('--'))
+
+function write(node: Node, design: Own, indent: string): string {
   const { react, fixed = {} } = CATALOG[node.type]
   const { children, ...props } = toProps(node)
-  const own = Object.entries(overrides[node.id] ?? {}).map(([slot, v]) => {
-    const name = SLOT_PROPERTY[slot as Slot].react
-    return `${name.startsWith('--') ? `'${name}'` : name}: '${v}'`
-  })
-  // CSS 변수는 React의 style 타입에 없어서 알려 줘야 한다.
-  const cast = overrides[node.id]?.accent ? ' as CSSProperties' : ''
-  const style = own.length ? ` style={{ ${own.join(', ')} }${cast}}` : ''
+  const own = ownStyle(node, design)
+  const lines = own.map(
+    ([name, v]) => `${name.startsWith('--') ? `'${name}'` : name}: ${typeof v === 'string' ? `'${v}'` : v}`,
+  )
+  const style = own.length
+    ? ` style={{ ${lines.join(', ')} }${needsCast(own) ? ' as CSSProperties' : ''}}`
+    : ''
   const attributes = [fixed, props].map((p) =>
     Object.entries(p)
       .map(([k, v]) => jsxProp(k, v))
@@ -81,22 +102,22 @@ function write(node: Node, overrides: Overrides, indent: string): string {
   )
   const open = `${indent}<${react}${attributes[0]}${style}${attributes[1]}`
   if (node.children?.length)
-    return `${open}>\n${node.children.map((c) => write(c, overrides, `${indent}  `)).join('\n')}\n${indent}</${react}>`
+    return `${open}>\n${node.children.map((c) => write(c, design, `${indent}  `)).join('\n')}\n${indent}</${react}>`
   return children ? `${open}>${jsxText(children as string)}</${react}>` : `${open} />`
 }
 
 /** 요소 하나를 쓰는 코드 */
-export const usage = (node: Node) => write(node, {}, '')
+export const usage = (node: Node) => write(node, { overrides: {}, ownSizes: {} }, '')
 
-function screen({ root, overrides }: Design): string {
-  const nodes = flatten(root)
+function screen(design: Design): string {
+  const nodes = flatten(design.root)
   const used = [...new Set(nodes.map((n) => CATALOG[n.type].react))].sort()
-  const cast = nodes.some((n) => overrides[n.id]?.accent)
+  const cast = nodes.some((n) => needsCast(ownStyle(n, design)))
   return `${cast ? "import type { CSSProperties } from 'react'\n" : ''}import { ${used.join(', ')} } from './components'
 
 export function Screen() {
   return (
-${write(root, overrides, '    ')}
+${write(design.root, design, '    ')}
   )
 }
 `

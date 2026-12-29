@@ -1,11 +1,23 @@
 import { memo, type ComponentType, type CSSProperties, type ReactNode } from 'react'
 import { CATALOG, toProps } from './catalog'
 import * as kit from './kit'
-import { cssVar, SLOT_PROPERTY, slotsOf, type Node, type Overrides, type Slot, type TokenId } from './system'
+import {
+  cssVar,
+  ownSizeStyle,
+  SLOT_PROPERTY,
+  slotsOf,
+  type Node,
+  type Overrides,
+  type OwnSizes,
+  type SizeId,
+  type Slot,
+  type TokenId,
+} from './system'
 
 interface Props {
   node: Node
   overrides?: Overrides
+  ownSizes?: OwnSizes
   selected?: string
   affected?: ReadonlySet<string>
   /** 대비가 부족한 요소 */
@@ -16,10 +28,14 @@ interface Props {
 
 /** 내보내는 컴포넌트(kit.tsx)로 그대로 그린다. 그래서 편집기와 내보낸 코드가 달라지지 않는다. */
 export const Element = memo(function Element(all: Props) {
-  const { node, overrides, selected, affected, issues, live } = all
-  const style: Record<string, string> = {}
+  const { node, overrides, ownSizes, selected, affected, issues, live } = all
+  const style: Record<string, string | number> = {}
   for (const [slot, token] of Object.entries(slotsOf(node.type)) as [Slot, TokenId][])
     style[SLOT_PROPERTY[slot].react] = overrides?.[node.id]?.[slot] ?? `var(${cssVar(token)})`
+  for (const [size, value] of Object.entries(ownSizes?.[node.id] ?? {}) as [SizeId, number][]) {
+    const [name, own] = ownSizeStyle(node.type, size, value)
+    style[name] = own
+  }
   const props = {
     'data-id': node.id,
     'data-selected': node.id === selected || undefined,

@@ -1,15 +1,18 @@
-import type { Dispatch } from 'react'
+import type { Dispatch, ReactNode } from 'react'
 import type { Check } from './audit'
-import { ColorField, ContentFields, Contrast } from './fields'
+import { ColorField, ContentFields, Contrast, SizeField } from './fields'
 import {
   affectedBy,
   COMPONENTS,
   pathTo,
+  SIZES,
+  sizesOf,
   SLOT_NAMES,
   slotsOf,
   TOKENS,
   type Action,
   type Design,
+  type RuleId,
   type Slot,
   type TokenId,
 } from './system'
@@ -26,7 +29,7 @@ interface Props {
   onScope: (scope: Scope) => void
   onSelect: (id: string) => void
   /** 바꾸려는 규칙. 함께 바뀔 요소를 화면에 표시한다. */
-  onAim: (token: TokenId | null) => void
+  onAim: (rule: RuleId | null) => void
   dispatch: Dispatch<Action>
   onFix: (action: Action) => void
   onRemove: () => void
@@ -49,6 +52,7 @@ export function Inspector({
   const path = pathTo(root, selected)
   const node = path[path.length - 1]
   const slots = Object.entries(slotsOf(node.type)) as [Slot, TokenId][]
+  const checksHere = checks.filter((c) => c.id === node.id)
   return (
     <>
       <Summary issues={issues} selected={selected} onSelect={onSelect} />
@@ -76,82 +80,134 @@ export function Inspector({
         onChange={(content) => dispatch({ type: 'edit', id: node.id, content })}
       />
 
-      {slots.length === 0 ? (
-        <p className="hint">배치만 맡는 요소라 색 규칙이 없어요.</p>
-      ) : (
-        <>
-          <fieldset className="scope">
-            <legend>바꿀 범위</legend>
-            <label>
-              <input
-                type="radio"
-                name="scope"
-                checked={scope === 'token'}
-                onChange={() => onScope('token')}
-              />
-              <span>규칙 전체</span>
-            </label>
-            <label>
-              <input type="radio" name="scope" checked={scope === 'own'} onChange={() => onScope('own')} />
-              <span>이 요소만</span>
-            </label>
-          </fieldset>
+      <fieldset className="scope">
+        <legend>바꿀 범위</legend>
+        <label>
+          <input type="radio" name="scope" checked={scope === 'token'} onChange={() => onScope('token')} />
+          <span>규칙 전체</span>
+        </label>
+        <label>
+          <input type="radio" name="scope" checked={scope === 'own'} onChange={() => onScope('own')} />
+          <span>이 요소만</span>
+        </label>
+      </fieldset>
 
-          {slots.map(([slot, token]) => {
-            const own = design.overrides[node.id]?.[slot]
-            const editsToken = scope === 'token' && !own
-            const count = affectedBy(root, design.overrides, token).length
-            return (
-              <section
-                key={slot}
-                aria-label={SLOT_NAMES[slot]}
-                onPointerEnter={() => onAim(editsToken ? token : null)}
-                onPointerLeave={() => onAim(null)}
-                onFocus={() => onAim(editsToken ? token : null)}
-                onBlur={() => onAim(null)}
-              >
-                <h2>
-                  {SLOT_NAMES[slot]}
-                  <span>{own ? '직접 입힌 색' : TOKENS[token].name}</span>
-                </h2>
-                <ColorField
-                  key={`${node.id}-${slot}`}
-                  label={SLOT_NAMES[slot]}
-                  value={own ?? design.tokens[token]}
-                  onChange={(value) =>
-                    dispatch(
-                      editsToken
-                        ? { type: 'setToken', token, value }
-                        : { type: 'setOverride', id: node.id, slot, value },
-                    )
-                  }
-                />
-                {own ? (
-                  <p className="hint">
-                    이 요소만 규칙에서 벗어나 있어요.{' '}
-                    <button
-                      type="button"
-                      onClick={() => dispatch({ type: 'clearOverride', id: node.id, slot })}
-                    >
-                      ‘{TOKENS[token].name}’ 규칙으로 되돌리기
-                    </button>
-                  </p>
-                ) : (
-                  <p className="hint">
-                    {editsToken ? `바꾸면 요소 ${count}개가 함께 바뀌어요.` : '이 요소의 색만 바뀌어요.'}
-                  </p>
-                )}
-              </section>
-            )
-          })}
-        </>
-      )}
-      {checks
-        .filter((c) => c.id === node.id)
-        .map((c) => (
-          <Contrast key={c.kind} design={design} check={c} onAim={onAim} onFix={onFix} />
-        ))}
+      {slots.map(([slot, token]) => {
+        const own = design.overrides[node.id]?.[slot]
+        const shared = scope === 'token' && !own
+        return (
+          <Rule
+            key={slot}
+            label={SLOT_NAMES[slot]}
+            name={TOKENS[token].name}
+            own={own !== undefined}
+            shared={shared}
+            count={affectedBy(design, token).length}
+            onAim={(on) => onAim(on ? token : null)}
+            onClear={() => dispatch({ type: 'clearOverride', id: node.id, slot })}
+          >
+            <ColorField
+              key={`${node.id}-${slot}`}
+              label={SLOT_NAMES[slot]}
+              value={own ?? design.tokens[token]}
+              onChange={(value) =>
+                dispatch(
+                  shared
+                    ? { type: 'setToken', token, value }
+                    : { type: 'setOverride', id: node.id, slot, value },
+                )
+              }
+            />
+          </Rule>
+        )
+      })}
+      {checksHere.map((c) => (
+        <Contrast key={c.kind} design={design} check={c} onAim={onAim} onFix={onFix} />
+      ))}
+      {sizesOf(node.type).map((size) => {
+        const own = design.ownSizes[node.id]?.[size]
+        const shared = scope === 'token' && own === undefined
+        return (
+          <Rule
+            key={size}
+            label={SIZES[size].label}
+            name={SIZES[size].name}
+            own={own !== undefined}
+            shared={shared}
+            count={affectedBy(design, size).length}
+            onAim={(on) => onAim(on ? size : null)}
+            onClear={() => dispatch({ type: 'clearOwnSize', id: node.id, size })}
+          >
+            <SizeField
+              key={`${node.id}-${size}`}
+              size={size}
+              value={own ?? design.sizes[size]}
+              onChange={(value) =>
+                dispatch(
+                  shared
+                    ? { type: 'setSize', size, value }
+                    : { type: 'setOwnSize', id: node.id, size, value },
+                )
+              }
+            />
+          </Rule>
+        )
+      })}
     </>
+  )
+}
+
+/** 규칙 하나를 바꾸는 칸. 가리키는 동안 함께 바뀔 요소를 화면에 표시한다. */
+function Rule({
+  label,
+  name,
+  own,
+  shared,
+  count,
+  onAim,
+  onClear,
+  children,
+}: {
+  label: string
+  /** 규칙 이름 */
+  name: string
+  /** 이 요소만 규칙에서 벗어나 있는지 */
+  own: boolean
+  /** 지금 바꾸면 규칙 전체가 바뀌는지 */
+  shared: boolean
+  count: number
+  onAim: (on: boolean) => void
+  onClear: () => void
+  children: ReactNode
+}) {
+  return (
+    <section
+      aria-label={name === label ? label : `${label}, ${name}`}
+      onPointerEnter={() => onAim(shared)}
+      onPointerLeave={() => onAim(false)}
+      onFocus={() => onAim(shared)}
+      onBlur={() => onAim(false)}
+    >
+      <h2>
+        {label}
+        <span>{own ? '이 요소에만 정한 값' : name}</span>
+      </h2>
+      {children}
+      <p className="hint">
+        {own ? (
+          <>
+            이 요소만 규칙에서 벗어나 있어요.{' '}
+            <button type="button" onClick={onClear}>
+              ‘{name}’ 규칙으로 되돌리기
+            </button>
+          </>
+        ) : shared ? (
+          `바꾸면 요소 ${count}개가 함께 바뀌어요.`
+        ) : (
+          '이 요소만 바뀌어요.'
+        )}
+      </p>
+    </section>
   )
 }
 
