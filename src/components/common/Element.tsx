@@ -1,4 +1,4 @@
-import { memo, type ComponentType, type CSSProperties, type ReactNode } from 'react'
+import { memo, type ComponentType, type CSSProperties } from 'react'
 import { CATALOG, toProps } from '../../data/catalog'
 import * as kit from '../../kit/components'
 import {
@@ -31,7 +31,7 @@ interface Props {
 }
 
 /** 내보내는 컴포넌트(kit/components.tsx)로 그대로 그린다. 그래서 편집기와 내보낸 코드가 달라지지 않는다. */
-export const Element = memo(function Element(all: Props) {
+function ElementView(all: Props) {
   const { node, overrides, darkOverrides, ownSizes, selected, affected, issues, live } = all
   const style: Record<string, string | number> = {}
   for (const [slot, token] of Object.entries(slotsOf(node.type)) as [Slot, TokenId][])
@@ -69,7 +69,10 @@ export const Element = memo(function Element(all: Props) {
       {...(typed && !live && { readOnly: true })}
       {...props}
     >
-      {children as ReactNode}
+      {children}
     </Component>
   )
-})
+}
+
+/** 안에서 자식을 그릴 때도 memo로 감싼 이쪽을 쓰도록 함수와 이름을 다르게 둔다. */
+export const Element = memo(ElementView)

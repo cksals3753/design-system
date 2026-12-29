@@ -32,6 +32,8 @@ import { find, neighbor, placeOf, type Place } from './utils/tree'
 import { useAutosave } from './hooks/useAutosave'
 
 const initial = createDesign(sample)
+/** 매번 새로 만들면 모든 요소의 props가 달라져 다시 렌더링된다. */
+const NONE: ReadonlySet<string> = new Set()
 const PALETTE_TYPES = Object.keys(PALETTE) as PaletteType[]
 
 type Edit =
@@ -74,7 +76,7 @@ export function App() {
   const [aim, setAim] = useState<RuleId | null>(null)
 
   const affected = useMemo(
-    () => new Set(aim ? affectedBy({ mode, root, overrides, ownSizes }, aim) : []),
+    () => (aim ? new Set(affectedBy({ mode, root, overrides, ownSizes }, aim)) : NONE),
     [aim, mode, root, overrides, ownSizes],
   )
   const checks = useMemo(() => audit(view), [view])
